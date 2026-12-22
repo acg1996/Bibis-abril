@@ -1,174 +1,166 @@
-import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
+import { useState } from 'react'
 import { Clock } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import { notifyFeedingSaved } from '../lib/reminders'
+import { DEFAULT_INTERVAL_MINUTES, MILK_LABELS, type MilkType } from '../types'
 
-export const FeedingForm = () => {
-  const [amount, setAmount] = useState<number>(120)
-  const [type, setType] = useState<'Materna' | 'Formula' | 'Mezcla'>('Materna')
-  const [notes, setNotes] = useState<string>('')
-  const [intervalMinutes, setIntervalMinutes] = useState<number>(240)
-  const [loading, setLoading] = useState<boolean>(false)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+const QUICK_AMOUNTS = [30, 60, 90, 120, 150, 180]
+const MILK_TYPES = Object.entries(MILK_LABELS) as [MilkType, string][]
 
-  // Cargar intervalo por defecto desde settings
-  useEffect(() => {
-    const fetchDefaultInterval = async () => {
-      const { data } = await supabase.from('settings').select('interval_minutes').single()
-      if (data && data.interval_minutes) {
-        setIntervalMinutes(data.interval_minutes)
-      }
-    }
-    fetchDefaultInterval()
-  }, [])
-
-  const quickAmounts = [30, 60, 90, 120, 150, 180]
-  const milkTypes = [
-    { label: 'Materna', value: 'Materna' },
-    { label: 'Fórmula', value: 'Formula' },
-    { label: 'Mezcla', value: 'Mezcla' },
-  ]
+export const FeedingForm = ({ defaultInterval }: { defaultInterval?: number | null }) => {
+  const initialInterval = String(defaultInterval || DEFAULT_INTERVAL_MINUTES)
+  const [amount, setAmount] = useState('120')
+  const [type, setType] = useState<MilkType>('Materna')
+  const [notes, setNotes] = useState('')
+  const [interval, setInterval] = useState(initialInterval)
+  const [when, setWhen] = useState('') // vacío = ahora
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
-    // Validación básica
-    if (!amount || amount <= 0) {
-      alert('Por favor ingresa una cantidad válida')
+    if (saving) return
+    if (when && new Date(when) > new Date()) {
+      setMessage({ ok: false, text: 'La hora de la toma no puede ser futura.' })
       return
     }
 
-    setLoading(true)
-    setSuccessMessage(null)
-
+    setSaving(true)
+    setMessage(null)
     try {
-      const { data, error } = await supabase.from('feedings').insert({
-        amount_ml: amount,
+      const { error } = await supabase.from('feedings').insert({
+        amount_ml: Number(amount),
         milk_type: type,
-        notes: notes,
-        interval_minutes: intervalMinutes,
-      }).select().single()
-
+        notes: notes.trim(),
+        interval_minutes: Number(interval),
+        ...(when && { created_at: new Date(when).toISOString() }),
+      })
       if (error) throw error
 
-      // Resetear formulario
-      setAmount(120)
+      setAmount('120')
       setType('Materna')
       setNotes('')
-      setIntervalMinutes(240)
-
-      setSuccessMessage('¡Toma registrada con éxito! 🎉')
-      
-      // Auto-cerrar mensaje después de 3 segundos
-      setTimeout(() => setSuccessMessage(null), 3000)
-
-    } catch (err: any) {
-      console.error('Error al guardar toma:', err)
-      alert(`Error: ${err.message || 'No se pudo registrar la toma'}`)
+      setInterval(initialInterval)
+      setWhen('')
+      setMessage({ ok: true, text: '¡Toma registrada con éxito! 🎉' })
+      notifyFeedingSaved()
+    } catch (error) {
+      console.error('Error al guardar toma:', error)
+      setMessage({ ok: false, text: 'No se pudo registrar la toma. Los datos siguen aquí: inténtalo de nuevo.' })
     } finally {
-      setLoading(false)
+      setSaving(false)
     }
   }
 
   return (
     <div className="p-4 max-w-md mx-auto">
       <div className="card">
-        {/* Confirmación de éxito */}
-        {successMessage && (
-          <div className="mb-6 p-4 bg-green-100 text-green-800 rounded-lg animate-fade-in">
-            <p className="font-semibold">{successMessage}</p>
-          </div>
-        )}
-        
-        <h2 className="text-2xl font-bold mb-6 text-brand-text">Registrar Biberón</h2>
-        
+        <h2 className="text-2xl font-bold mb-6 text-brand-text">Registrar biberón</h2>
+
         <form onSubmit={handleSubmit} className="space-y-8">
-          {/* Quick Select Amounts */}
           <div className="space-y-3">
-            <label className="flex items-center gap-2 font-medium text-brand-muted">
-              <span className="text-sm">Cantidad (ml)</span>
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {quickAmounts.map(amt => (
+            <label htmlFor="amount" className="text-sm font-medium text-brand-muted">Cantidad (ml)</label>
+            <div className="grid grid-cols-3 gap-2 mt-3">
+              {QUICK_AMOUNTS.map(ml => (
                 <button
-                  key={amt}
+                  key={ml}
                   type="button"
-                  onClick={() => setAmount(amt)}
-                  className={`p-3 rounded-[12px] border transition-all ${
-                    amount === amt 
-                    ? 'bg-brand-accent border-brand-accent text-white shadow-md' 
-                    : 'bg-brand-primary border-brand-secondary text-brand-text'
-                  }`}
+                  aria-pressed={Number(amount) === ml}
+                  onClick={() => setAmount(String(ml))}
+                  className={`choice ${Number(amount) === ml ? 'selected' : ''}`}
                 >
-                  {amt}
+                  {ml}
                 </button>
               ))}
             </div>
             <input
+              id="amount"
               type="number"
+              inputMode="numeric"
+              required
+              min={1}
+              max={500}
               value={amount}
-              onChange={(e) => setAmount(Number(e.target.value))}
-              className="w-full p-3 rounded-[12px] border border-brand-secondary bg-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-accent"
+              onChange={e => setAmount(e.target.value)}
+              className="field w-full"
               placeholder="Otra cantidad"
             />
           </div>
 
           <div className="space-y-3">
-            <label className="flex items-center gap-2 font-medium text-brand-muted">
-              <span className="text-sm">Tipo de Leche</span>
-            </label>
+            <p className="text-sm font-medium text-brand-muted">Tipo de leche</p>
             <div className="flex gap-2">
-              {milkTypes.map((m) => (
+              {MILK_TYPES.map(([value, label]) => (
                 <button
-                  key={m.value}
+                  key={value}
                   type="button"
-                  onClick={() => setType(m.value as any)}
-                  className={`flex-1 p-3 rounded-[12px] border transition-all font-bold ${
-                    type === m.value 
-                    ? 'bg-brand-accent border-brand-accent text-white shadow-md' 
-                    : 'bg-brand-primary border-brand-secondary text-brand-text'
-                  }`}
+                  aria-pressed={type === value}
+                  onClick={() => setType(value)}
+                  className={`choice flex-1 font-bold ${type === value ? 'selected' : ''}`}
                 >
-                  {m.label}
+                  {label}
                 </button>
               ))}
             </div>
           </div>
 
           <div className="space-y-3">
-            <label className="flex items-center gap-2 font-medium text-brand-muted">
-              <span className="text-sm">Intervalo de la próxima toma (min)</span>
+            <label htmlFor="when" className="text-sm font-medium text-brand-muted">
+              Hora de la toma (vacío = ahora)
             </label>
-            <div className="flex items-center gap-2">
-              <Clock size={18} className="text-brand-muted" />
+            <input
+              id="when"
+              type="datetime-local"
+              value={when}
+              onChange={e => setWhen(e.target.value)}
+              className="field w-full mt-3"
+            />
+          </div>
+
+          <div className="space-y-3">
+            <label htmlFor="interval" className="text-sm font-medium text-brand-muted">
+              Intervalo de la próxima toma (min)
+            </label>
+            <div className="flex items-center gap-2 mt-3">
+              <Clock size={18} className="text-brand-muted shrink-0" />
               <input
+                id="interval"
                 type="number"
-                value={intervalMinutes}
-                onChange={(e) => setIntervalMinutes(parseInt(e.target.value) || 0)}
-                className="flex-1 p-3 rounded-[12px] border border-brand-secondary bg-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-accent"
-                placeholder="Ej: 240"
+                inputMode="numeric"
+                required
+                min={15}
+                max={1440}
+                value={interval}
+                onChange={e => setInterval(e.target.value)}
+                className="field flex-1 min-w-0"
               />
             </div>
           </div>
 
           <div className="space-y-3">
-            <label className="flex items-center gap-2 font-medium text-brand-muted">
-              <span className="text-sm">Notas</span>
-            </label>
+            <label htmlFor="notes" className="text-sm font-medium text-brand-muted">Notas</label>
             <textarea
+              id="notes"
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full p-3 rounded-[12px] border border-brand-secondary bg-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-accent"
+              maxLength={500}
+              onChange={e => setNotes(e.target.value)}
+              className="field w-full mt-3"
               placeholder="Ej: se durmió rápido..."
               rows={3}
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary w-full"
-          >
-            {loading ? 'Guardando...' : 'Registrar'}
+          {message && (
+            <p
+              role={message.ok ? 'status' : 'alert'}
+              className={`p-4 rounded-lg font-semibold animate-fade-in ${message.ok ? 'bg-green-100 text-green-800' : 'bg-red-50 text-red-700'}`}
+            >
+              {message.text}
+            </p>
+          )}
+
+          <button type="submit" disabled={saving} className="btn-primary w-full">
+            {saving ? 'Guardando...' : 'Registrar'}
           </button>
         </form>
       </div>

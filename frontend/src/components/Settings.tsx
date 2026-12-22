@@ -1,116 +1,93 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Clock, User } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { DEFAULT_INTERVAL_MINUTES, type AppSettings } from '../types'
 
-export const Settings = () => {
-  const [babyName, setBabyName] = useState('')
-  const [intervalMinutes, setIntervalMinutes] = useState<number>(120)
-  const [loading, setLoading] = useState<boolean>(false)
-  const [message, setMessage] = useState<string | null>(null)
+interface SettingsProps {
+  settings: AppSettings | null
+  onSaved: (settings: AppSettings) => void
+}
 
-  // Cargar ajustes iniciales
-  useEffect(() => {
-    const fetchSettings = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('settings')
-          .select('baby_name,interval_minutes')
-          .limit(1)
+export const Settings = ({ settings, onSaved }: SettingsProps) => {
+  const [babyName, setBabyName] = useState(settings?.baby_name ?? '')
+  const [interval, setInterval] = useState(String(settings?.interval_minutes ?? DEFAULT_INTERVAL_MINUTES))
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
-        if (error) {
-          console.error('Error fetching settings:', error)
-        } else if (data && data.length > 0) {
-          setBabyName(data[0].baby_name || '')
-          setIntervalMinutes(data[0].interval_minutes || 120)
-        }
-      } catch (err) {
-        console.error('Unexpected error fetching settings:', err)
-      }
+  const saveSettings = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (saving) return
+    const values = { baby_name: babyName.trim(), interval_minutes: Number(interval) }
+    if (!values.baby_name) {
+      setMessage({ ok: false, text: 'Escribe el nombre del bebé.' })
+      return
     }
-    fetchSettings()
-  }, [])
-
-  const saveSettings = async () => {
-    setLoading(true)
+    setSaving(true)
     setMessage(null)
-    
-    const dataToUpsert = { 
-      baby_name: babyName, 
-      interval_minutes: intervalMinutes
-    }
-
-    console.log('Attempting to save:', dataToUpsert)
-
     try {
-      const { data, error } = await supabase
-        .from('settings')
-        .upsert(dataToUpsert, { onConflict: 'baby_name' })
-        .select()
-        .limit(1)
-
-      if (error) {
-        console.error('Save error:', error)
-        setMessage('Error al guardar: ' + error.message)
-      } else if (data && data.length > 0) {
-        setBabyName(data[0].baby_name)
-        setIntervalMinutes(data[0].interval_minutes)
-        setMessage('Ajustes guardados correctamente')
-        setTimeout(() => setMessage(null), 3000)
-      }
-    } catch (err) {
-      console.error('Unexpected error during save:', err)
-      setMessage('Error inesperado al guardar')
+      // Se modifica la fila existente para no crear otra al cambiar el nombre.
+      const table = supabase.from('settings')
+      const query = settings ? table.update(values).eq('id', settings.id) : table.insert(values)
+      const { data, error } = await query.select('id,baby_name,interval_minutes').maybeSingle()
+      if (error || !data) throw error ?? new Error('Supabase no ha permitido el cambio')
+      onSaved(data)
+      setMessage({ ok: true, text: 'Ajustes guardados correctamente' })
+    } catch (error) {
+      console.error('Error al guardar ajustes:', error)
+      setMessage({ ok: false, text: 'No se pudieron guardar los ajustes. Inténtalo de nuevo.' })
     } finally {
-      setLoading(false)
+      setSaving(false)
     }
   }
 
   return (
     <div className="p-4 max-w-md mx-auto">
-      <div className="card">
-        <h2 className="text-2xl font-bold mb-6 text-brand-text">Ajustes</h2>
-        
-        <div className="space-y-6">
-          <div className="flex flex-col">
-            <label className="flex items-center gap-2 mb-2 font-medium text-brand-muted">
-              <User size={18} /> Nombre del Bebé
-            </label>
-            <input
-              type="text"
-              value={babyName}
-              onChange={(e) => setBabyName(e.target.value)}
-              className="p-3 rounded-[12px] border border-brand-secondary bg-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-accent"
-              placeholder="Ej: Abril"
-            />
-          </div>
+      <form className="card space-y-6" onSubmit={saveSettings}>
+        <h2 className="text-2xl font-bold text-brand-text">Ajustes</h2>
 
-          <div className="flex flex-col">
-            <label className="flex items-center gap-2 mb-2 font-medium text-brand-muted">
-              <Clock size={18} /> Intervalo entre tomas (minutos)
-            </label>
-            <input
-              type="number"
-              value={intervalMinutes}
-              onChange={(e) => setIntervalMinutes(parseInt(e.target.value) || 0)}
-              className="p-3 rounded-[12px] border border-brand-secondary bg-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-accent"
-            />
-          </div>
-
-          {message && (
-            <p className="text-sm text-center font-bold text-brand-accent">
-              {message}
-            </p>
-          )}
-
-          <button
-            onClick={saveSettings}
-            disabled={loading}
-            className="btn-primary w-full"
-          >
-            {loading ? 'Guardando...' : 'Guardar Ajustes'}
-          </button>
+        <div className="flex flex-col">
+          <label htmlFor="baby-name" className="flex items-center gap-2 mb-2 font-medium text-brand-muted">
+            <User size={18} /> Nombre del bebé
+          </label>
+          <input
+            id="baby-name"
+            type="text"
+            required
+            maxLength={50}
+            value={babyName}
+            onChange={e => setBabyName(e.target.value)}
+            className="field"
+            placeholder="Ej: Abril"
+          />
         </div>
-      </div>
+
+        <div className="flex flex-col">
+          <label htmlFor="default-interval" className="flex items-center gap-2 mb-2 font-medium text-brand-muted">
+            <Clock size={18} /> Intervalo entre tomas (minutos)
+          </label>
+          <input
+            id="default-interval"
+            type="number"
+            inputMode="numeric"
+            required
+            min={15}
+            max={1440}
+            value={interval}
+            onChange={e => setInterval(e.target.value)}
+            className="field"
+          />
+        </div>
+
+        {message && (
+          <p role="status" className={`text-sm text-center font-bold ${message.ok ? 'text-green-700' : 'text-red-700'}`}>
+            {message.text}
+          </p>
+        )}
+
+        <button type="submit" disabled={saving} className="btn-primary w-full">
+          {saving ? 'Guardando...' : 'Guardar ajustes'}
+        </button>
+      </form>
     </div>
   )
 }

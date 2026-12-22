@@ -58,6 +58,24 @@
   @apply bg-white p-6 rounded-[16px] shadow-soft border border-brand-secondary;
 }
 
+.dashboard-cards .card {
+  min-width: 0;
+  margin: 0;
+}
+
+.dashboard-cards .vitamin-card {
+  background: #fffaf4;
+  border-color: #efdbc8;
+}
+
+.app-start-message {
+  max-width: 28rem;
+  margin: 3rem auto;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: white;
+}
+
 .btn-primary {
   @apply bg-brand-accent text-white px-6 py-3 rounded-[12px] font-bold transition-all active:scale-95;
 }
@@ -76,4 +94,21 @@
 
 .nav-item.inactive {
   @apply text-brand-muted;
+}
+
+.field {
+  @apply p-3 rounded-[12px] border border-brand-secondary bg-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-accent;
+}
+
+.choice {
+  @apply p-3 rounded-[12px] border border-brand-secondary bg-brand-primary text-brand-text transition-all;
+}
+
+.choice.selected {
+  @apply bg-brand-accent border-brand-accent text-white shadow-md;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

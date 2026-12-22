@@ -1,15 +1,23 @@
-export const formatTime = (date: Date) => {
-  return new Date(date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+type DateInput = Date | string
+
+export const formatTime = (date: DateInput) =>
+  new Date(date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+
+export const formatDate = (date: DateInput) =>
+  new Date(date).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
+
+export const startOfDay = (date: DateInput = new Date()) => {
+  const day = new Date(date)
+  day.setHours(0, 0, 0, 0)
+  return day
 }
 
-export const isToday = (date: Date) => {
-  const today = new Date()
-  return date.getDate() === today.getDate() &&
-    date.getMonth() === today.getMonth() &&
-    date.getFullYear() === today.getFullYear()
-}
+export const isToday = (date: DateInput) =>
+  startOfDay(date).getTime() === startOfDay().getTime()
 
-export const calculateNextFeeding = (lastFeedingDate: Date, intervalMinutes: number) => {
-  const nextDate = new Date(lastFeedingDate.getTime() + intervalMinutes * 60000)
-  return nextDate
-}
+/** Hora si es de hoy; fecha y hora si es de otro día. */
+export const formatWhen = (date: DateInput) =>
+  isToday(date) ? formatTime(date) : `${formatDate(date)}, ${formatTime(date)}`
+
+export const calculateNextFeeding = (lastFeedingDate: DateInput, intervalMinutes: number) =>
+  new Date(new Date(lastFeedingDate).getTime() + intervalMinutes * 60000)
