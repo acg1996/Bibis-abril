@@ -1,0 +1,62 @@
+# Dependencias
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+dist/
+build/
+out/
+.npm/
+
+# Editor directories and extensions
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.nt*
+*.swp
+*.tmp
+*.loc
+*.cache
+*.sublime-*
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+.env.production
+.env.development
+.env.test
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Build for Docker caches
+Dockerfile
+docker-compose*.yml
+.docker/
+
+# Testing
+coverage/
+.nyc_output/
+
+# Package manager locks incompatible with this project
+.packages*
+.yarn-integrity
+
+# Folder nsp uses for scans
+.nsp-cache
+
+# Folder for node-nucleus
+.nuclear-cache
