@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { Clock, Info, Bell } from 'lucide-react'
 import { calculateNextFeeding, isToday } from '../utils/dateHelpers'
 import { History } from './History'
-import { QuickAddForm, EditButton, DeleteButton } from '../models/feeding'
+import { QuickAddForm } from '../models/QuickAddForm'
 
 interface Feeding {
   id: string;
