@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
 import { supabase } from './lib/supabase'
+import { useFeedingReminder } from './lib/reminders'
 import { Dashboard } from './components/Dashboard'
 import { FeedingForm } from './components/FeedingForm'
 import { ReportPreview } from './components/ReportPreview'
 import { Settings } from './components/Settings'
 
 function App() {
+  const reminder = useFeedingReminder()
   const [activeTab, setActiveTab] = useState<'dashboard' | 'registro' | 'reporte' | 'ajustes'>('dashboard')
   const [babyName, setBabyName] = useState<string>('Abril')
 
@@ -23,7 +25,7 @@ function App() {
   const renderContent = () => {
     switch (activeTab) {
       case 'dashboard':
-        return <div className="pb-32"><Dashboard /></div>
+        return <div className="pb-32"><Dashboard reminder={reminder} /></div>
       case 'registro':
         return <div className="pb-32"><FeedingForm /></div>
       case 'reporte':
@@ -31,7 +33,7 @@ function App() {
       case 'ajustes':
         return <div className="pb-32"><Settings /></div>
       default:
-        return <Dashboard />
+        return <Dashboard reminder={reminder} />
     }
   }
 

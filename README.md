@@ -53,6 +53,14 @@ Bibis-abril/
 
 ## Uso del dashboard
 
+### Avisos en iPhone
+
+En Safari, abre la web, pulsa Compartir y elige Añadir a pantalla de inicio.
+Abre Bibis desde su icono y pulsa la campana para solicitar permiso.
+Los avisos actuales se comprueban mientras Bibis está abierta. iOS puede
+suspender la aplicación al bloquear el teléfono. Para recibir avisos con
+la aplicación cerrada hace falta un servicio de envío push en segundo plano.
+
 1. **Registro**: Tab "Registrar" → añade tomas rápidas o manuales
 2. **Monitorización**: Dashboard muestra última toma, próxima toma y total del día
 3. **Reportes**: Tab "Reportes" → vista previa de reportes PDF

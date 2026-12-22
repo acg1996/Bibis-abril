@@ -14,12 +14,14 @@ interface Feeding {
   interval_minutes?: number;
 }
 
-export const Dashboard = ({ babyName }: { babyName?: string }) => {
+export const Dashboard = ({ babyName, reminder }: {
+  babyName?: string
+  reminder: { permission: NotificationPermission | 'unsupported'; due: boolean; message: string; enable: () => Promise<void> }
+}) => {
   const [feedings, setFeedings] = useState<Feeding[]>([])
   const [settings, setSettings] = useState<{ interval_minutes: number; baby_name?: string } | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
-  const [notificationPermission, setNotificationPermission] = useState<string>('default')
-  const [isAlertActive, setIsAlertActive] = useState<boolean>(false)
+  const isAlertActive = reminder.due
   const [showQuickAdd, setShowQuickAdd] = useState(false)
 
   useEffect(() => {
@@ -46,71 +48,7 @@ export const Dashboard = ({ babyName }: { babyName?: string }) => {
       }
     }
     fetchData()
-    
-    if ("Notification" in window) {
-      Notification.requestPermission().then(permission => {
-        setNotificationPermission(permission)
-      })
-    }
   }, [])
-
-  useEffect(() => {
-    const displayName = babyName || settings?.baby_name || 'Abril'
-    
-    const interval = setInterval(() => {
-      if (feedings.length === 0) return
-      
-      const lastFeedingDate = new Date(feedings[0].created_at)
-      const feedInterval = feedings[0].interval_minutes || 120
-      const nextFeedingDate = calculateNextFeeding(lastFeedingDate, feedInterval)
-      const currentTime = new Date()
-      
-      const diff = (nextFeedingDate.getTime() - currentTime.getTime()) / 1000
-      
-      if (diff <= 60 && diff > -60) {
-        triggerAlert(displayName)
-      }
-    }, 30000)
-    
-    return () => clearInterval(interval)
-  }, [feedings, babyName])
-
-  const triggerAlert = (name: string) => {
-    setIsAlertActive(true)
-    
-    if (notificationPermission === 'granted' && "Notification" in window) {
-      new Notification("¡Hora de la toma!", {
-        body: `Es momento de la próxima toma para ${name}`,
-      })
-    }
-    
-    try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)()
-      const oscillator = audioCtx.createOscillator()
-      const gainNode = audioCtx.createGain()
-    
-      oscillator.type = 'sine'
-      oscillator.frequency.setValueAtTime(440, audioCtx.currentTime)
-      gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime)
-    
-      oscillator.connect(gainNode)
-      gainNode.connect(audioCtx.destination)
-    
-      oscillator.start()
-      oscillator.stop(audioCtx.currentTime + 1)
-    } catch (e) {
-      console.error("Error playing alert sound", e)
-    }
-    
-    setTimeout(() => setIsAlertActive(false), 10000)
-  }
-
-  const requestNotificationPermission = async () => {
-    if ("Notification" in window) {
-      const permission = await Notification.requestPermission()
-      setNotificationPermission(permission)
-    }
-  }
 
   const calculateNextFeedingString = () => {
     if (feedings.length === 0) return 'No datos disponibles'
@@ -129,7 +67,7 @@ export const Dashboard = ({ babyName }: { babyName?: string }) => {
       const { data, error } = await supabase.from('feedings').insert({
         amount_ml: amount,
         milk_type: type,
-        interval_minutes: 120,
+        interval_minutes: settings?.interval_minutes || 120,
       }).select().single()
 
       if (error) {
@@ -180,14 +118,19 @@ export const Dashboard = ({ babyName }: { babyName?: string }) => {
         <div className="flex justify-between items-center mb-1">
           <h1 className="text-4xl font-bold text-brand-text">{displayName}</h1>
           <button 
-            onClick={requestNotificationPermission}
-            className={`p-3 rounded-full transition-colors ${notificationPermission === 'granted' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'}`}
-            title="Notificaciones"
+            onClick={() => void reminder.enable()}
+            className={`p-3 rounded-full transition-colors ${reminder.permission === 'granted' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'}`}
+            title="Activar notificaciones" aria-label="Activar notificaciones"
           >
             <Bell size={20} />
           </button>
         </div>
         <p className="text-brand-muted italic">Cuidando cada momento</p>
+        <p className="text-sm text-brand-muted mt-2" role="status">
+          {reminder.message || (reminder.permission === 'granted'
+            ? 'Avisos locales activados.'
+            : 'Pulsa la campana para activar avisos mientras Bibis esté abierta.')}
+        </p>
       </header>
     
       <div className="grid grid-cols-1 gap-6">
