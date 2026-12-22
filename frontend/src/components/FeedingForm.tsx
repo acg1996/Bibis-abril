@@ -8,6 +8,7 @@ export const FeedingForm = () => {
   const [notes, setNotes] = useState<string>('')
   const [intervalMinutes, setIntervalMinutes] = useState<number>(240)
   const [loading, setLoading] = useState<boolean>(false)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   // Cargar intervalo por defecto desde settings
   useEffect(() => {
@@ -29,23 +30,55 @@ export const FeedingForm = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setLoading(true)
     
-    await supabase.from('feedings').insert({
-      amount_ml: amount,
-      milk_type: type,
-      notes: notes,
-      interval_minutes: intervalMinutes,
-    }).select().single()
+    // Validación básica
+    if (!amount || amount <= 0) {
+      alert('Por favor ingresa una cantidad válida')
+      return
+    }
 
-    setAmount(120)
-    setNotes('')
-    setLoading(false)
+    setLoading(true)
+    setSuccessMessage(null)
+
+    try {
+      const { data, error } = await supabase.from('feedings').insert({
+        amount_ml: amount,
+        milk_type: type,
+        notes: notes,
+        interval_minutes: intervalMinutes,
+      }).select().single()
+
+      if (error) throw error
+
+      // Resetear formulario
+      setAmount(120)
+      setType('Materna')
+      setNotes('')
+      setIntervalMinutes(240)
+
+      setSuccessMessage('¡Toma registrada con éxito! 🎉')
+      
+      // Auto-cerrar mensaje después de 3 segundos
+      setTimeout(() => setSuccessMessage(null), 3000)
+
+    } catch (err: any) {
+      console.error('Error al guardar toma:', err)
+      alert(`Error: ${err.message || 'No se pudo registrar la toma'}`)
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <div className="p-4 max-w-md mx-auto">
       <div className="card">
+        {/* Confirmación de éxito */}
+        {successMessage && (
+          <div className="mb-6 p-4 bg-green-100 text-green-800 rounded-lg animate-fade-in">
+            <p className="font-semibold">{successMessage}</p>
+          </div>
+        )}
+        
         <h2 className="text-2xl font-bold mb-6 text-brand-text">Registrar Biberón</h2>
         
         <form onSubmit={handleSubmit} className="space-y-8">

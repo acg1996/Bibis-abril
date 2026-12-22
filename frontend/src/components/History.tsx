@@ -14,7 +14,12 @@ export const History = ({ feedings }: HistoryProps) => {
   if (!feedings || feedings.length === 0) {
     return (
       <div className="p-8 text-center text-brand-muted">
-        No hay registros hoy.
+        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mx-auto mb-4 opacity-50">
+          <path d="M9 11l6 6L3 21v-8h2"/>
+          <path d="M11 9l7 3-3-7"/>
+        </svg>
+        <p className="text-lg font-medium">No hay registros hoy</p>
+        <p className="text-sm mt-2">Añade tu primera toma para ver el historial</p>
       </div>
     )
   }

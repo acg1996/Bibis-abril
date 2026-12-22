@@ -24,12 +24,26 @@ export const Dashboard = ({ babyName }: { babyName?: string }) => {
 
   useEffect(() => {
     const fetchData = async () => {
-      const { data: feedData } = await supabase.from('feedings').select('*').order('created_at', { ascending: false })
-      const { data: setData } = await supabase.from('settings').select('*').single()
-      
-      if (feedData) setFeedings(feedData)
-      if (setData) setSettings(setData)
-      setLoading(false)
+      try {
+        const { data: feedData, error: feedingsError } = await supabase.from('feedings').select('*').order('created_at', { ascending: false })
+        const { data: settingsData, error: settingsError } = await supabase.from('settings').select('*').single()
+        
+        if (feedingsError) {
+          console.error('Error cargando feedings:', feedingsError)
+        } else if (feedData) {
+          setFeedings(feedData)
+        }
+
+        if (settingsError) {
+          console.error('Error cargando settings:', settingsError)
+        } else if (settingsData) {
+          setSettings(settingsData)
+        }
+      } catch (error) {
+        console.error('Error general al cargar datos:', error)
+      } finally {
+        setLoading(false)
+      }
     }
     fetchData()
     
@@ -111,20 +125,34 @@ export const Dashboard = ({ babyName }: { babyName?: string }) => {
   const displayName = babyName || settings?.baby_name || 'Abril'
 
   const handleQuickAdd = async (amount: number, type: Feeding['milk_type']) => {
-    await supabase.from('feedings').insert({
-      amount_ml: amount,
-      milk_type: type,
-      interval_minutes: 120, // Por defecto
-    })
-    
-    const newFeeding = await supabase.from('feedings')
-      .select('*')
-      .eq('created_at', `>=${new Date().toISOString()}`)
-      .limit(1)
-      .single()
-    
-    if (newFeeding.data) {
-      setFeedings(prev => [newFeeding.data, ...prev])
+    try {
+      const { data, error } = await supabase.from('feedings').insert({
+        amount_ml: amount,
+        milk_type: type,
+        interval_minutes: 120,
+      }).select().single()
+
+      if (error) {
+        console.error('Error al guardar toma:', error)
+        alert(`Error al guardar la toma: ${error.message}`)
+        return
+      }
+
+      setFeedings(prev => [data!, ...prev])
+      
+      // Mostrar confirmación visual
+      const originalText = document.querySelector('.btn-primary')?.textContent
+      if (originalText) {
+        const btn = document.querySelector('.btn-primary') as HTMLElement
+        btn.textContent = '¡Guardado! ✔️'
+        btn.classList.add('bg-green-500')
+        setTimeout(() => {
+          btn.textContent = originalText || '⚡ Agregar toma rápida'
+          btn.classList.remove('bg-green-500')
+        }, 2000)
+      }
+    } catch (error) {
+      console.error('Error al guardar toma:', error)
     }
   }
 
