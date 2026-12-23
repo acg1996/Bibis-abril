@@ -1,15 +1,22 @@
 import { useState } from 'react'
-import { CHART_WIDTH, TEXT_SIZE, type Chart, type Shape } from '../utils/charts'
+import { CHART_WIDTH, COLORS, GRID, SLEEP_BAND, TEXT_SIZE, type Chart, type Shape } from '../utils/charts'
+
+/** Los colores del PDF, cambiados por los de pantalla, que se adaptan al modo oscuro. */
+const SCREEN: Record<string, string> = {
+  [COLORS.clay]: 'var(--chart-clay)', [COLORS.blue]: 'var(--chart-blue)', [COLORS.green]: 'var(--chart-green)',
+  [COLORS.violet]: 'var(--chart-violet)', [COLORS.amber]: 'var(--chart-amber)', [GRID]: 'var(--chart-grid)', [SLEEP_BAND]: 'var(--chart-sleep)',
+}
+const screen = (color: string) => SCREEN[color] ?? color
 
 const draw = (s: Shape, key: number) => {
   switch (s.t) {
     case 'rect': {
       const r = s.round ? Math.min(4, s.w / 2, s.h) : 0
-      return <path key={key} fill={s.fill} d={`M${s.x} ${s.y + s.h}v${r - s.h}q0 ${-r} ${r} ${-r}h${s.w - 2 * r}q${r} 0 ${r} ${r}v${s.h - r}z`} />
+      return <path key={key} fill={screen(s.fill)} d={`M${s.x} ${s.y + s.h}v${r - s.h}q0 ${-r} ${r} ${-r}h${s.w - 2 * r}q${r} 0 ${r} ${r}v${s.h - r}z`} />
     }
-    case 'line': return <polyline key={key} fill="none" stroke={s.stroke} strokeWidth={s.width} strokeLinejoin="round" strokeLinecap="round" points={s.points.join(' ')} />
-    case 'dot': return <circle key={key} cx={s.x} cy={s.y} r={s.r} fill={s.fill} stroke="white" strokeWidth="1.5" />
-    case 'text': return <text key={key} x={s.x} y={s.y} textAnchor={s.anchor} fontSize={TEXT_SIZE} fontWeight={s.bold ? 700 : 400} fill={s.bold ? '#4A4A4A' : '#6B6B6B'}>{s.text}</text>
+    case 'line': return <polyline key={key} fill="none" stroke={screen(s.stroke)} strokeWidth={s.width} strokeLinejoin="round" strokeLinecap="round" points={s.points.join(' ')} />
+    case 'dot': return <circle key={key} cx={s.x} cy={s.y} r={s.r} fill={screen(s.fill)} stroke="var(--color-brand-surface)" strokeWidth="1.5" />
+    case 'text': return <text key={key} x={s.x} y={s.y} textAnchor={s.anchor} fontSize={TEXT_SIZE} fontWeight={s.bold ? 700 : 400} fill={s.bold ? 'var(--color-brand-text)' : 'var(--color-brand-muted)'}>{s.text}</text>
   }
 }
 
@@ -42,13 +49,13 @@ export const ChartView = ({ chart, table = true }: { chart: Chart; table?: boole
       <svg viewBox={`0 0 ${CHART_WIDTH} ${height}`} className="w-full touch-pan-y" role="img" tabIndex={0} aria-label={`Gráfica: ${chart.title}`}
         onPointerDown={pick} onPointerMove={pick} onKeyDown={move}>
         {axis === 'x'
-          ? <rect x={hit.from} width={hit.to - hit.from} y={12} height={height - 32} fill="#F5F2E8" />
-          : <rect x={0} width={CHART_WIDTH} y={hit.from} height={hit.to - hit.from} fill="#F5F2E8" />}
+          ? <rect x={hit.from} width={hit.to - hit.from} y={12} height={height - 32} fill="var(--color-brand-secondary)" fillOpacity="0.6" />
+          : <rect x={0} width={CHART_WIDTH} y={hit.from} height={hit.to - hit.from} fill="var(--color-brand-secondary)" fillOpacity="0.6" />}
         {chart.shapes.map(draw)}
       </svg>
       {legend.length > 0 && (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2">
-          {legend.map(item => <li key={item.label} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: item.color }} />{item.label}</li>)}
+          {legend.map(item => <li key={item.label} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: screen(item.color) }} />{item.label}</li>)}
         </ul>
       )}
       {table && (

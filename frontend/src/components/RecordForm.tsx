@@ -7,6 +7,7 @@ import { deletePhoto, uploadPhoto, usePhotoUrl } from '../lib/photos'
 import { supabase } from '../lib/supabase'
 import { dayKey, toLocalInput } from '../utils/dateHelpers'
 import { Sheet } from './Sheet'
+import { TimeChips } from './TimeChips'
 
 type Value = string | boolean
 
@@ -172,6 +173,7 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
             onChange={e => set(field.name, e.target.value)}
           />
         )}
+        {field.type === 'datetime' && field.initial === 'now' && !record && <TimeChips value={String(value)} onPick={time => set(field.name, time)} />}
         {field.hint && <p className="text-xs text-brand-muted mt-1">{field.hint}</p>}
       </div>
     )
@@ -181,13 +183,15 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
     <Sheet title={entity.title} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-5">
         {entity.fields.map(renderField)}
-        {error && <p role="alert" className="text-sm text-red-700 font-medium">{error}</p>}
-        <button type="submit" disabled={saving} className="btn-primary w-full">{saving ? 'Guardando...' : 'Guardar'}</button>
         {record && request.entity !== 'profile' && (
           <button type="button" disabled={saving} onClick={() => void handleDelete()} className="w-full text-red-700 font-medium flex items-center justify-center gap-2 py-2">
             <Trash2 size={18} /> Borrar
           </button>
         )}
+        <div className="sheet-footer">
+          {error && <p role="alert" className="text-sm text-red-700 font-medium mb-3">{error}</p>}
+          <button type="submit" disabled={saving} className="btn-primary w-full">{saving ? 'Guardando...' : 'Guardar'}</button>
+        </div>
       </form>
     </Sheet>
   )
