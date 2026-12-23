@@ -10,6 +10,8 @@ export interface Feeding {
   side: string | null
   ended_at: string | null
   logged_by: string | null
+  /** Cuándo se apuntó; vacío en los registros antiguos. */
+  saved_at?: string | null
 }
 
 export interface VitaminDLog {
@@ -17,6 +19,7 @@ export interface VitaminDLog {
   created_at: string
   took: boolean
   logged_by: string | null
+  saved_at?: string | null
 }
 
 export type EventKind = 'diaper' | 'sleep' | 'medicine' | 'temperature' | 'symptom' | 'growth' | 'milestone'
@@ -36,6 +39,7 @@ export interface BabyEvent {
   illness_id: string | null
   notes: string | null
   logged_by: string | null
+  saved_at?: string | null
 }
 
 export interface Illness {
@@ -97,6 +101,7 @@ export interface AppSettings {
   id: number
   baby_name: string | null
   interval_minutes: number | null
+  last_backup_at?: string | null
 }
 
 export interface Parent {

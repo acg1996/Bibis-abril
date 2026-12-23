@@ -65,12 +65,13 @@ export function usePush() {
     const sync = async () => {
       const registration = await getRegistration()
       if (!await registration.pushManager.getSubscription()) { setStatus('off'); return }
-      await subscribe()
       setStatus('on')
+      await subscribe()
     }
     sync().catch(error => {
+      // Sin conexión la suscripción sigue siendo válida.
       console.error('Error al sincronizar avisos:', error)
-      setStatus('off')
+      if (navigator.onLine) setStatus('off')
     })
   }, [])
 

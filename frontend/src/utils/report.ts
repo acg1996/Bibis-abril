@@ -1,7 +1,8 @@
 import type { BabyData } from '../lib/baby'
 import { fetchAll } from '../lib/db'
 import { MILK_LABELS, type BabyEvent, type Feeding, type MilkType, type VitaminDLog } from '../types'
-import { barChart, COLORS, decimal, lineChart, rhythmChart, type Chart, type Series } from './charts'
+import { barChart, COLORS, decimal, growthChart, lineChart, rhythmChart, type Chart, type Series } from './charts'
+import type { Measure } from './growth'
 import {
   addDays, dayKey, formatDate, formatDay, formatDuration, formatTime, minutesBetween, minutesWithin, parseDay, startOfDay,
 } from './dateHelpers'
@@ -149,7 +150,7 @@ function toBuckets(days: DayStat[]): { buckets: Bucket[]; per: string } {
   }
 }
 
-function buildCharts(records: Records, days: DayStat[], now: Date): Chart[] {
+function buildCharts(records: Records, days: DayStat[], now: Date, birth?: string | null): Chart[] {
   const { buckets, per } = toBuckets(days)
   const bars = (title: string, unit: string, series: (Series & { metric: Metric })[], format: (v: number) => string, whole = false) => barChart({
     title, subtitle: `${unit}, ${per}`, series, format, whole,
@@ -163,6 +164,10 @@ function buildCharts(records: Records, days: DayStat[], now: Date): Chart[] {
     .flatMap(e => e.kind === kind && e[field] !== null ? [{ at: e.started_at, value: e[field] }] : [])
   // Con una sola medida no hay evolución que dibujar.
   const line = (title: string, unit: string, points: { at: string; value: number }[]) => points.length > 1 ? lineChart(title, unit, points) : null
+  const grow = (title: string, unit: string, measure: Measure) => {
+    const points = values('growth', measure)
+    return (birth ? growthChart(title, unit, measure, points, birth) : null) ?? line(title, unit, points)
+  }
   const sleeps = records.events.filter(e => e.kind === 'sleep')
   const amount = (unit: string) => (v: number) => `${decimal(v, 1)}${unit}`
 
@@ -193,9 +198,9 @@ function buildCharts(records: Records, days: DayStat[], now: Date): Chart[] {
       { label: 'Caca', color: COLORS.blue, metric: d => d.poop },
       { label: 'Pis y caca', color: COLORS.green, metric: d => d.both },
     ], amount(''), true),
-    line('Peso', 'kg', values('growth', 'weight_kg')),
-    line('Altura', 'cm', values('growth', 'height_cm')),
-    line('Perímetro de la cabeza', 'cm', values('growth', 'head_cm')),
+    grow('Peso', 'kg', 'weight_kg'),
+    grow('Altura', 'cm', 'height_cm'),
+    grow('Perímetro de la cabeza', 'cm', 'head_cm'),
     line('Temperatura', '°C', values('temperature', 'temperature')),
   ].filter(chart => chart !== null)
 }
@@ -261,7 +266,7 @@ function buildTiles(records: Records, days: DayStat[], previous: DayStat[], gaps
 }
 
 /** `all` incluye también el periodo anterior, si se quiere comparar. */
-export function buildReport(all: Records, range: Range, now = new Date()): Report {
+export function buildReport(all: Records, range: Range, birth?: string | null, now = new Date()): Report {
   const today = dayKey(now)
   const to = range.to < today ? range.to : today
   const dates = [...all.feedings.map(f => f.created_at), ...all.vitamins.map(v => v.created_at), ...all.events.map(e => e.started_at)].map(d => dayKey(d)).sort()
@@ -287,11 +292,11 @@ export function buildReport(all: Records, range: Range, now = new Date()): Repor
     range: { from, to }, records, days, gaps,
     tiles: buildTiles(records, days, previous, gaps, today),
     highlights: buildHighlights(records, days, gaps, today),
-    charts: buildCharts(records, days, now),
+    charts: buildCharts(records, days, now, birth),
   }
 }
 
-export async function loadReport(range: Range): Promise<Report> {
+export async function loadReport(range: Range, birth?: string | null): Promise<Report> {
   let from: Date | null = null
   if (range.from) {
     // El doble de días, para poder comparar con el periodo anterior.
@@ -303,7 +308,7 @@ export async function loadReport(range: Range): Promise<Report> {
     fetchAll<VitaminDLog>('vitamin_d', 'created_at', from),
     fetchAll<BabyEvent>('events', 'started_at', from),
   ])
-  return buildReport({ feedings, vitamins: vitamins.filter(v => v.took), events }, range)
+  return buildReport({ feedings, vitamins: vitamins.filter(v => v.took), events }, range, birth)
 }
 
 export const illnessesIn = (data: BabyData, { from, to }: Report['range']) =>

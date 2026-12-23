@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, FileText, IdCard, Pencil, Phone, Plus, Settings as Gear, ShoppingCart, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { AccountSettings } from '../components/AccountSettings'
+import { BackupSettings } from '../components/BackupSettings'
 import { Settings } from '../components/Settings'
 import { useBaby } from '../lib/baby'
 import { deleteRow, errorText, saveRow } from '../lib/db'
@@ -17,7 +18,7 @@ const PAGES = [
   { id: 'settings', label: 'Ajustes', icon: Gear },
 ] as const satisfies { id: string; label: string; icon: LucideIcon }[]
 
-type PageId = typeof PAGES[number]['id']
+export type PageId = typeof PAGES[number]['id']
 
 const Shopping = () => {
   const { data, refresh, notify, quickUpdate } = useBaby()
@@ -133,9 +134,9 @@ const Profile = () => {
   )
 }
 
-export const MoreScreen = () => {
+export const MoreScreen = ({ initialPage }: { initialPage: PageId | null }) => {
   const { data, user, push, refresh } = useBaby()
-  const [page, setPage] = useState<PageId | null>(null)
+  const [page, setPage] = useState(initialPage)
   const current = PAGES.find(p => p.id === page)
 
   if (!current) {
@@ -164,6 +165,7 @@ export const MoreScreen = () => {
       {page === 'settings' && (
         <>
           <Settings settings={data.settings} onSaved={() => void refresh()} />
+          <BackupSettings />
           <AccountSettings name={user.name} email={user.email} push={push} />
         </>
       )}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
+import { errorText, saveRow, type Saved } from '../lib/db'
 import { supabase } from '../lib/supabase'
 import { DEFAULT_INTERVAL_MINUTES, MILK_LABELS, type MilkType, type Parent } from '../types'
 import { formatDuration, toLocalInput } from '../utils/dateHelpers'
@@ -13,7 +14,7 @@ interface FeedingFormProps {
   defaultInterval?: number | null
   parents: Parent[]
   /** Devuelve false si la toma se guardó pero no se pudieron poner las alarmas. */
-  onSaved: (alarmsFor: string[]) => Promise<boolean>
+  onSaved: (alarmsFor: string[], saved: Saved) => Promise<boolean>
 }
 
 export const FeedingForm = ({ defaultInterval, parents, onSaved }: FeedingFormProps) => {
@@ -59,22 +60,20 @@ export const FeedingForm = ({ defaultInterval, parents, onSaved }: FeedingFormPr
     setSaving(true)
     setMessage(null)
     try {
-      const { error } = await supabase.from('feedings').insert({
+      const saved = await saveRow('feedings', {
         amount_ml: Number(amount),
         milk_type: type,
         notes: notes.trim(),
         interval_minutes: Number(interval),
         ...(whenTouched && { created_at: new Date(when).toISOString() }),
       })
-      if (error) throw error
-
-      const alarmsOk = await onSaved(alarmsFor)
+      const alarmsOk = await onSaved(alarmsFor, saved)
       setMessage(alarmsOk
         ? { ok: true, text: '¡Toma registrada con éxito! 🎉' }
         : { ok: false, text: 'La toma se ha guardado, pero no la alarma. Ponla desde Inicio.' })
     } catch (error) {
       console.error('Error al guardar toma:', error)
-      setMessage({ ok: false, text: 'No se pudo registrar la toma. Los datos siguen aquí: inténtalo de nuevo.' })
+      setMessage({ ok: false, text: errorText(error) })
     } finally {
       setSaving(false)
     }
