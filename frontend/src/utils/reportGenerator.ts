@@ -3,7 +3,8 @@ import type { BabyData } from '../lib/baby'
 import { describeEvent, toEntries } from '../lib/describe'
 import type { BabyEvent, Illness } from '../types'
 import { CHART_WIDTH, decimal, lineChart, TEXT_SIZE, type Chart } from './charts'
-import { dayKey, formatAge, formatDate, formatDay, formatDuration, formatTime } from './dateHelpers'
+import { dayKey, formatAge, formatDate, formatDay, formatDuration, formatTime, minutesBetween, parseDay } from './dateHelpers'
+import { percentileOf, type Measure } from './growth'
 import { groupBy, illnessesIn, MILKS, mlOf, nursingOf, type Report, type Tile } from './report'
 
 interface ReportSource {
@@ -24,6 +25,15 @@ interface Table {
 const pdfText = (text: string) => text.replace(/[^\n\x20-\x7E\u00A0-\u00FF]/gu, '').trim()
 
 const measure = (value: number | null, unit: string) => value === null ? '-' : `${decimal(value)} ${unit}`
+
+/** Una medida con su percentil de la OMS, si se conoce la fecha de nacimiento. */
+const withPercentile = (event: BabyEvent, key: Measure, unit: string, birth?: string | null) => {
+  const value = event[key]
+  const age = birth ? Math.floor(minutesBetween(parseDay(birth), event.started_at) / 1440) : -1
+  const percentile = value === null ? null : percentileOf(key, age, value)
+  const text = percentile === null ? '' : percentile < 1 ? ' (P<1)' : percentile > 99 ? ' (P>99)' : ` (P${Math.round(percentile)})`
+  return measure(value, unit) + text
+}
 
 /** Las tablas que acompañan a las gráficas. Las que no tienen datos no salen. */
 export function buildTables(report: Report, data: BabyData, nameOf: ReportSource['nameOf'], history: boolean, now = new Date()): Table[] {
@@ -59,7 +69,7 @@ export function buildTables(report: Report, data: BabyData, nameOf: ReportSource
   })
   add({
     title: 'Crecimiento', head: ['Fecha', 'Peso', 'Altura', 'Cabeza'],
-    body: events.filter(e => e.kind === 'growth').map(e => [formatDate(e.started_at), measure(e.weight_kg, 'kg'), measure(e.height_cm, 'cm'), measure(e.head_cm, 'cm')]),
+    body: events.filter(e => e.kind === 'growth').map(e => [formatDate(e.started_at), withPercentile(e, 'weight_kg', 'kg', data.profile?.birth_date), withPercentile(e, 'height_cm', 'cm', data.profile?.birth_date), withPercentile(e, 'head_cm', 'cm', data.profile?.birth_date)]),
   })
   add({
     title: 'Vacunas puestas', head: ['Vacuna', 'Fecha', 'Notas'], wide: 2,

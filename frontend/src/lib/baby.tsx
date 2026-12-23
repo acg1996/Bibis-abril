@@ -3,8 +3,10 @@ import type {
   AppSettings, Appointment, BabyEvent, BabyProfile, Illness, Medication, Parent, ShoppingItem, Vaccine,
 } from '../types'
 import { dayKey, formatDuration, formatWhen, minutesBetween } from '../utils/dateHelpers'
-import { deleteRow, errorText, saveRow, type Row, type Table } from './db'
+import { SyncBanner } from '../components/SyncBanner'
+import { deleteRow, errorText, savedText, saveRow, type Row, type Table } from './db'
 import type { EntityId } from './entities'
+import { cached, canTry, flush, getPending, limit, readCache, withPending } from './offline'
 import type { Push } from './push'
 import type { Reminder } from './reminders'
 import { supabase } from './supabase'
@@ -22,9 +24,9 @@ export interface BabyData {
   sleeping: BabyEvent | null
 }
 
-async function fetchBabyData(): Promise<BabyData> {
+async function queryBabyData(): Promise<BabyData> {
   const [settings, profile, illnesses, medications, appointments, vaccines, shopping, events, sleeping] = await Promise.all([
-    supabase.from('settings').select('id,baby_name,interval_minutes').order('id').limit(1).maybeSingle(),
+    supabase.from('settings').select('*').order('id').limit(1).maybeSingle(),
     supabase.from('baby_profile').select('*').maybeSingle(),
     supabase.from('illnesses').select('*').order('started_on', { ascending: false }),
     supabase.from('medications').select('*').order('name'),
@@ -47,6 +49,30 @@ async function fetchBabyData(): Promise<BabyData> {
     events: events.data ?? [],
     sleeping: sleeping.data,
   }
+}
+
+const CACHE = 'datos'
+
+/** Añade lo que está sin enviar y vuelve a ordenar como la base de datos. */
+function mergeBabyData(data: BabyData): BabyData {
+  const by = <T,>(value: (item: T) => string) => (a: T, b: T) => value(a).localeCompare(value(b))
+  const time = (date: string) => new Date(date).getTime()
+  return {
+    ...data,
+    illnesses: withPending('illnesses', data.illnesses).toSorted((a, b) => b.started_on.localeCompare(a.started_on)),
+    medications: withPending('medications', data.medications).toSorted(by(m => m.name)),
+    appointments: withPending('appointments', data.appointments).toSorted((a, b) => time(a.starts_at) - time(b.starts_at)),
+    vaccines: withPending('vaccines', data.vaccines).toSorted(by(v => v.due_on ?? '9999')),
+    shopping: withPending('shopping_items', data.shopping),
+    events: withPending('events', data.events).filter(e => e.kind !== 'diaper' && e.kind !== 'sleep')
+      .toSorted((a, b) => time(b.started_at) - time(a.started_at)),
+    sleeping: withPending('events', data.sleeping ? [data.sleeping] : []).find(e => e.kind === 'sleep' && !e.ended_at) ?? null,
+  }
+}
+
+const peekBabyData = () => {
+  const saved = readCache<BabyData>(CACHE)
+  return saved ? mergeBabyData(saved) : null
 }
 
 export interface FormRequest {
@@ -72,6 +98,8 @@ export interface BabyContextValue {
   openForm: (request: FormRequest) => void
   openBottle: () => void
   notify: (toast: Toast) => void
+  /** Los datos en pantalla son los últimos que se vieron. */
+  offline: boolean
   /** Apunta algo con un toque y ofrece deshacerlo. */
   quickAdd: (table: Table, row: Row, text: string) => Promise<void>
   /** Modifica algo con un toque. */
@@ -102,16 +130,20 @@ interface ProviderProps {
 }
 
 export function BabyProvider({ user, parents, reminder, push, openForm, openBottle, children }: ProviderProps) {
-  const [data, setData] = useState<BabyData | null>(null)
+  const [data, setData] = useState(peekBabyData) // lo último visto, para abrir al instante
   const [failed, setFailed] = useState(false)
+  const [offline, setOffline] = useState(false)
   const [version, setVersion] = useState(0)
   const [toast, setToast] = useState<Toast | null>(null)
   const refreshNext = reminder.refresh
 
   const refresh = useCallback(async () => {
     try {
-      const [fresh] = await Promise.all([fetchBabyData(), refreshNext()])
-      setData(fresh)
+      const sent = await flush()
+      if (sent > 0) setToast({ ok: true, text: sent === 1 ? 'Enviado lo que faltaba' : `Enviados ${sent} cambios que faltaban` })
+      const [{ value, stale }] = await Promise.all([cached(CACHE, queryBabyData), refreshNext()])
+      setData(mergeBabyData(value))
+      setOffline(stale)
       setFailed(false)
       setVersion(v => v + 1)
     } catch (error) {
@@ -126,9 +158,13 @@ export function BabyProvider({ user, parents, reminder, push, openForm, openBott
     const onVisible = () => { if (!document.hidden) void refresh() }
     const timer = window.setInterval(onVisible, 60000)
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onVisible)
+    window.addEventListener('offline', onVisible)
     return () => {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onVisible)
+      window.removeEventListener('offline', onVisible)
     }
   }, [refresh])
 
@@ -160,27 +196,43 @@ export function BabyProvider({ user, parents, reminder, push, openForm, openBott
   }
 
   const quickAdd = (table: Table, row: Row, text: string) => run(async () => {
-    const id = await saveRow(table, row)
-    return { ok: true, text, undo: () => void run(async () => {
-      await deleteRow(table, id)
+    const saved = await saveRow(table, row)
+    return { ok: true, text: savedText(text, saved), undo: () => void run(async () => {
+      await deleteRow(table, saved.id)
       return { ok: true, text: 'Deshecho' }
     }) }
   })
 
   const quickUpdate = (table: Table, id: string, row: Row, text?: string) => run(async () => {
-    await saveRow(table, row, id)
-    return text ? { ok: true, text } : null
+    const saved = await saveRow(table, row, id)
+    return text ? { ok: true, text: savedText(text, saved) } : null
   })
 
   const nameOf = (userId: string | null) => parents.find(parent => parent.user_id === userId)?.name
 
   const giveMedicine = async (medication: Medication) => {
     // Se consulta la última dosis al momento, por si la acaba de dar el otro.
-    const { data: last, error } = await supabase.from('events').select('started_at,logged_by')
-      .eq('medication_id', medication.id).order('started_at', { ascending: false }).limit(1).maybeSingle()
-    if (error) {
-      setToast({ ok: false, text: 'No se pudo comprobar la última dosis. No se ha apuntado nada.' })
-      return
+    await flush()
+    const query = async () => {
+      const { data: row, error } = await supabase.from('events').select('started_at,logged_by')
+        .eq('medication_id', medication.id).order('started_at', { ascending: false }).limit(1).maybeSingle()
+      if (error) throw error
+      return row as Pick<BabyEvent, 'started_at' | 'logged_by'> | null
+    }
+    const known = data.events.find(e => e.medication_id === medication.id) ?? null
+    let last = known
+    let checked = false
+    if (canTry() && getPending().length === 0) {
+      try {
+        last = await limit(query()) as typeof known
+        checked = true
+      } catch (error) {
+        console.error('No se pudo comprobar la última dosis:', error)
+      }
+    }
+    if (!checked) {
+      const seen = last ? `La última que sale en este móvil es de ${formatWhen(last.started_at)}.` : 'En este móvil no sale ninguna dosis.'
+      if (!window.confirm(`Sin conexión no se puede saber si ya le han dado ${medication.name}. ${seen}\n\nPreguntad antes. ¿Apuntar la dosis?`)) return
     }
     if (last) {
       const elapsed = minutesBetween(last.started_at, new Date())
@@ -207,13 +259,9 @@ export function BabyProvider({ user, parents, reminder, push, openForm, openBott
     <BabyContext.Provider value={{
       user, parents, data, reminder, push, version, refresh, openForm, openBottle, quickAdd, quickUpdate, giveMedicine, nameOf, openIllness,
       babyName: data.settings?.baby_name || 'Abril',
-      notify: setToast,
+      notify: setToast, offline,
     }}>
-      {failed && (
-        <p role="alert" className="bg-red-50 text-red-700 text-sm text-center p-2">
-          Sin conexión: puede que los datos no estén al día.
-        </p>
-      )}
+      <SyncBanner offline={offline || failed} onRetry={() => void refresh()} />
       {children}
       {toast && (
         <div role={toast.ok ? 'status' : 'alert'} className={`toast ${toast.ok ? '' : 'toast-error'}`}>

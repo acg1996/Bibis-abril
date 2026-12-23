@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { CHART_WIDTH, COLORS, GRID, SLEEP_BAND, TEXT_SIZE, type Chart, type Shape } from '../utils/charts'
+import { CHART_WIDTH, COLORS, CURVE, GRID, SLEEP_BAND, TEXT_SIZE, type Chart, type Shape } from '../utils/charts'
 
 /** Los colores del PDF, cambiados por los de pantalla, que se adaptan al modo oscuro. */
 const SCREEN: Record<string, string> = {
   [COLORS.clay]: 'var(--chart-clay)', [COLORS.blue]: 'var(--chart-blue)', [COLORS.green]: 'var(--chart-green)',
-  [COLORS.violet]: 'var(--chart-violet)', [COLORS.amber]: 'var(--chart-amber)', [GRID]: 'var(--chart-grid)', [SLEEP_BAND]: 'var(--chart-sleep)',
+  [COLORS.violet]: 'var(--chart-violet)', [COLORS.amber]: 'var(--chart-amber)', [GRID]: 'var(--chart-grid)', [CURVE]: 'var(--chart-curve)', [SLEEP_BAND]: 'var(--chart-sleep)',
 }
 const screen = (color: string) => SCREEN[color] ?? color
 

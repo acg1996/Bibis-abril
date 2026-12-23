@@ -15,6 +15,7 @@ export const ReportsPage = () => {
   const [attempt, setAttempt] = useState(0)
   const [history, setHistory] = useState(true)
 
+  const birth = data.profile?.birth_date
   const range = period === 'custom' ? custom : getRange(period)
   const { from, to } = range
   const valid = to !== '' && from !== '' && (from === null || from <= to)
@@ -23,7 +24,7 @@ export const ReportsPage = () => {
     if (!valid) return
     let active = true
     setState('loading')
-    loadReport({ from, to }).then(
+    loadReport({ from, to }, birth).then(
       result => { if (active) { setReport(result); setState('ready') } },
       error => {
         console.error('Error al preparar el reporte:', error)
@@ -31,7 +32,7 @@ export const ReportsPage = () => {
       },
     )
     return () => { active = false }
-  }, [from, to, valid, version, attempt])
+  }, [from, to, valid, version, attempt, birth])
 
   const shown = valid && state !== 'failed' ? report : null
   const illnesses = shown ? illnessesIn(data, shown.range) : []

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Bell, KeyRound, LogOut } from 'lucide-react'
 import { changePassword, MIN_PASSWORD_LENGTH } from '../lib/auth'
+import { clearChanges, getChanges } from '../lib/offline'
 import { unsubscribePush, type Push } from '../lib/push'
 import { supabase } from '../lib/supabase'
 
@@ -41,9 +42,11 @@ export const AccountSettings = ({ name, email, push }: { name: string; email: st
   }
 
   const handleSignOut = async () => {
+    if (getChanges().length > 0 && !window.confirm('Hay cambios sin enviar en este móvil y se perderán. ¿Cerrar sesión?')) return
     // Al salir, este dispositivo deja de recibir los avisos de este usuario.
     await unsubscribePush().catch(() => {})
     await supabase.auth.signOut({ scope: 'local' })
+    clearChanges()
   }
 
   const fields = [
