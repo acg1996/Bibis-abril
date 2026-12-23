@@ -26,7 +26,7 @@ export interface Chart {
 export const CHART_WIDTH = 320
 export const TEXT_SIZE = 10
 export const COLORS = { clay: '#BE6444', blue: '#2a78d6', green: '#1baf7a', violet: '#4a3aa7', amber: '#eda100' }
-const GRID = '#ECE8DC'
+export const GRID = '#ECE8DC'
 const PAD = { left: 34, right: 10, top: 18, bottom: 20 }
 
 export const decimal = (value: number, digits = 3) => String(Number(value.toFixed(digits))).replace('.', ',')
@@ -204,4 +204,4 @@ export function rhythmChart(days: RhythmDay[], subtitle: string): Chart | null {
   }
 }
 
-const SLEEP_BAND = '#C9C3EE'
+export const SLEEP_BAND = '#C9C3EE'

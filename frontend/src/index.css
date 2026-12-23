@@ -3,9 +3,17 @@
 @theme {
   --color-brand-primary: #FDFCF0;
   --color-brand-secondary: #F5F2E8;
-  --color-brand-accent: #E08B6B;
-  --color-brand-text: #4A4A4A;
-  --color-brand-muted: #8C8C8C;
+  --color-brand-surface: #FFFFFF;
+  --color-brand-accent: #B5573A;
+  /* Fondo de los botones principales: siempre lleva texto blanco. */
+  --color-brand-fill: #B5573A;
+  --color-brand-soft: #FBEAE2;
+  --color-brand-soft-text: #9E4529;
+  --color-brand-text: #3F3B38;
+  --color-brand-muted: #6B6660;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-title: ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   
   --radius-card: 16px;
   --radius-button: 12px;
@@ -13,14 +21,92 @@
   --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 10px -1px rgba(0, 0, 0, 0.03);
 }
 
+/* Colores de las gráficas en pantalla; el PDF usa siempre los claros. */
+:root {
+  color-scheme: light dark;
+  --chart-clay: #BE6444;
+  --chart-blue: #2a78d6;
+  --chart-green: #1baf7a;
+  --chart-violet: #4a3aa7;
+  --chart-amber: #eda100;
+  --chart-grid: #ECE8DC;
+  --chart-sleep: #C9C3EE;
+}
+
+/* Sigue el modo oscuro del móvil. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-brand-primary: #191614;
+    --color-brand-secondary: #3A3430;
+    --color-brand-surface: #26221F;
+    --color-brand-accent: #F0A78D;
+    --color-brand-soft: #47302A;
+    --color-brand-soft-text: #F6BFAB;
+    --color-brand-text: #F1ECE4;
+    --color-brand-muted: #B5ADA3;
+
+    --color-red-50: #3F2323;
+    --color-red-100: #4F2A2A;
+    --color-red-200: #6E3A3A;
+    --color-red-600: #F87171;
+    --color-red-700: #FCA5A5;
+    --color-green-100: #1E3A2A;
+    --color-green-600: #4ADE80;
+    --color-green-700: #86EFAC;
+    --color-green-800: #BBF7D0;
+    --color-gray-100: #3A3430;
+    --color-gray-500: #B5ADA3;
+    --color-sky-600: #56B6EE;
+    --color-indigo-500: #A5A6FA;
+    --color-indigo-600: #A5A6FA;
+    --color-amber-600: #F5B942;
+
+    --chart-clay: #D4775A;
+    --chart-blue: #3987e5;
+    --chart-green: #199e70;
+    --chart-violet: #9085e9;
+    --chart-amber: #c98500;
+    --chart-grid: #3A3430;
+    --chart-sleep: #4A4372;
+  }
+}
+
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Con una hoja abierta, lo de detrás no se mueve. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
   body {
-    @apply bg-[#FDFCF0] text-[#4A4A4A] antialiased;
-    font-family: 'Inter', sans-serif;
+    @apply bg-brand-primary text-brand-text antialiased;
+    font-family: var(--font-sans);
+  }
+
+  /* Quita la espera del doble toque. */
+  button, a, label, summary, input, select {
+    touch-action: manipulation;
   }
   
   h1, h2, h3 {
     @apply font-bold tracking-tight;
+    font-family: var(--font-title);
+  }
+
+  summary {
+    padding-block: 0.75rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   /* Animaciones */
@@ -54,18 +140,9 @@
   }
 }
 
+@layer components {
 .card {
-  @apply bg-white p-6 rounded-[16px] shadow-soft border border-brand-secondary;
-}
-
-.dashboard-cards .card {
-  min-width: 0;
-  margin: 0;
-}
-
-.dashboard-cards .vitamin-card {
-  background: #fffaf4;
-  border-color: #efdbc8;
+  @apply bg-brand-surface p-5 rounded-[16px] shadow-soft border border-brand-secondary;
 }
 
 .app-start-message {
@@ -73,15 +150,15 @@
   margin: 3rem auto;
   padding: 1.5rem;
   border-radius: 1rem;
-  background: white;
+  background: var(--color-brand-surface);
 }
 
 .btn-primary {
-  @apply bg-brand-accent text-white px-6 py-3 rounded-[12px] font-bold transition-all active:scale-95;
+  @apply bg-brand-fill text-white px-6 py-3 rounded-[12px] font-bold transition-all active:scale-95;
 }
 
 .btn-secondary {
-  @apply bg-white border border-brand-secondary px-6 py-3 rounded-[12px] font-bold transition-all;
+  @apply bg-brand-surface border border-brand-secondary px-6 py-3 rounded-[12px] font-bold transition-all;
 }
 
 .nav-item {
@@ -97,15 +174,19 @@
 }
 
 .field {
+  min-height: 3rem;
+  /* Safari hace zoom al escribir si la letra mide menos de 16 px. */
+  font-size: 1rem;
   @apply p-3 rounded-[12px] border border-brand-secondary bg-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-accent;
 }
 
 .choice {
-  @apply p-3 rounded-[12px] border border-brand-secondary bg-brand-primary text-brand-text transition-all;
+  min-height: 2.75rem;
+  @apply active:scale-95 p-3 rounded-[12px] border border-brand-secondary bg-brand-primary text-brand-text transition-all;
 }
 
 .choice.selected {
-  @apply bg-brand-accent border-brand-accent text-white shadow-md;
+  @apply bg-brand-fill border-brand-fill text-white;
 }
 
 button:disabled {
@@ -116,12 +197,14 @@ button:disabled {
 .sheet {
   width: min(100%, 28rem);
   max-width: none;
-  max-height: 92dvh;
-  margin: auto auto 0;
+  max-height: calc(92dvh - var(--keyboard, 0px));
+  margin: auto auto var(--keyboard, 0px);
+  outline: none;
+  overscroll-behavior: contain;
   padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
   border: 0;
   border-radius: 1.5rem 1.5rem 0 0;
-  background: white;
+  background: var(--color-brand-surface);
   color: inherit;
   overflow-y: auto;
 }
@@ -135,7 +218,7 @@ button:disabled {
 }
 
 .btn-small {
-  @apply bg-brand-accent text-white px-4 py-2 rounded-[10px] font-bold text-sm shrink-0;
+  @apply bg-brand-fill text-white px-4 min-h-11 rounded-[12px] font-bold text-sm shrink-0 transition-transform active:scale-95;
 }
 
 .toast {
@@ -166,7 +249,7 @@ button:disabled {
   max-height: none;
   border: 0;
   padding: 1.5rem;
-  background: var(--color-brand-accent);
+  background: var(--color-brand-fill);
   color: white;
   text-align: center;
 }
@@ -186,23 +269,81 @@ button:disabled {
   display: flex;
   justify-content: space-around;
   align-items: flex-end;
-  padding: 0.75rem 0.5rem calc(0.75rem + env(safe-area-inset-bottom));
+  padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-brand-secondary);
-  background: rgb(255 255 255 / 0.95);
+  background: var(--color-brand-surface);
 }
 
 .btn-quiet {
-  background: white;
-  border: 1px solid var(--color-brand-accent);
-  color: var(--color-brand-text);
+  background: var(--color-brand-soft);
+  color: var(--color-brand-soft-text);
 }
 
 .row-alert {
-  background: #fef2f2;
-  border-color: #fecaca;
+  background: var(--color-red-50);
+  border-color: var(--color-red-200);
 }
 
 .row-menu {
   padding: 1.25rem;
-  background: white;
+  background: var(--color-brand-surface);
+}
+
+/* El botón de guardar queda siempre a la vista, al alcance del pulgar. */
+.sheet-footer {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -1.25rem calc(-1.5rem - env(safe-area-inset-bottom));
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-brand-secondary);
+  background: var(--color-brand-surface);
+}
+
+.amount {
+  @apply text-center text-3xl font-bold p-1;
+  height: 3.5rem;
+}
+
+.chip {
+  @apply px-3 min-h-11 rounded-full border border-brand-secondary bg-brand-primary text-sm font-medium transition-all active:scale-95;
+}
+
+.chip.selected {
+  @apply bg-brand-soft border-brand-accent text-brand-soft-text font-bold;
+}
+
+.row > svg:first-child {
+  box-sizing: content-box;
+  padding: 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+}
+
+/* En iPhone los campos de fecha se salen de la caja y centran el texto. */
+input[type='date'], input[type='datetime-local'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* Dentro de una tarjeta, las filas forman una lista con separadores. */
+.card .row:not(.row-alert) {
+  padding: 0.75rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.card :is(li.row, li:has(> .row)) {
+  margin: 0;
+}
+
+.card li:has(> .row:not(.row-alert)) + li:has(> .row), .card li.row:not(.row-alert) + li:is(.row, :has(> .row)) {
+  border-top: 1px solid var(--color-brand-secondary);
 }

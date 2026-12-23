@@ -21,7 +21,7 @@ const illnessDates = (i: Illness) => i.ended_on ? `${formatDay(i.started_on)} - 
 const SectionTitle = ({ title, action, onAdd }: { title: string; action: string; onAdd: () => void }) => (
   <div className="flex items-center justify-between mb-3">
     <h2 className="text-lg font-bold">{title}</h2>
-    <button className="btn-small flex items-center gap-1" onClick={onAdd}><Plus size={16} /> {action}</button>
+    <button className="btn-small btn-quiet flex items-center gap-1" onClick={onAdd}><Plus size={16} /> {action}</button>
   </div>
 )
 
@@ -32,7 +32,7 @@ const IllnessDetail = ({ illness, onBack }: { illness: Illness; onBack: () => vo
   const appointments = data.appointments.filter(a => a.illness_id === illness.id)
   return (
     <div className="p-4 max-w-md mx-auto space-y-5">
-      <button className="flex items-center gap-1 font-medium" onClick={onBack}><ChevronLeft size={20} /> Salud</button>
+      <button className="flex items-center gap-1 min-h-11 pr-4 font-medium" onClick={onBack}><ChevronLeft size={20} /> Salud</button>
       <section className="card space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -43,10 +43,10 @@ const IllnessDetail = ({ illness, onBack }: { illness: Illness; onBack: () => vo
         </div>
         {illness.notes && <p className="whitespace-pre-line">{illness.notes}</p>}
         <div className="grid grid-cols-2 gap-2">
-          <button className="btn-small" onClick={() => openForm({ entity: 'temperature', defaults })}>Temperatura</button>
-          <button className="btn-small" onClick={() => openForm({ entity: 'symptom', defaults })}>Síntoma</button>
-          <button className="btn-small" onClick={() => openForm({ entity: 'medication', defaults })}>Nueva medicina</button>
-          <button className="btn-small" onClick={() => openForm({ entity: 'appointment', defaults })}>Cita</button>
+          <button className="btn-small btn-quiet" onClick={() => openForm({ entity: 'temperature', defaults })}>Temperatura</button>
+          <button className="btn-small btn-quiet" onClick={() => openForm({ entity: 'symptom', defaults })}>Síntoma</button>
+          <button className="btn-small btn-quiet" onClick={() => openForm({ entity: 'medication', defaults })}>Nueva medicina</button>
+          <button className="btn-small btn-quiet" onClick={() => openForm({ entity: 'appointment', defaults })}>Cita</button>
         </div>
         {!illness.ended_on && (
           <button className="btn-secondary w-full" onClick={() => {
@@ -111,7 +111,7 @@ export const HealthScreen = () => {
     <div className="p-4 max-w-md mx-auto space-y-5">
       <h1 className="text-3xl font-bold">Salud</h1>
       <section className="card">
-        <SectionTitle title="Cuando ha estado mala" action="Está mala" onAdd={() => openIllness && !window.confirm(`Ya hay un episodio abierto (${openIllness.title}). ¿Abrir otro?`) ? undefined : openForm({ entity: 'illness' })} />
+        <SectionTitle title="Episodios" action="Está mala" onAdd={() => openIllness && !window.confirm(`Ya hay un episodio abierto (${openIllness.title}). ¿Abrir otro?`) ? undefined : openForm({ entity: 'illness' })} />
         {data.illnesses.length === 0 && <p className="text-brand-muted">Aún no hay ningún episodio.</p>}
         <ul className="space-y-2">
           {data.illnesses.map(i => (

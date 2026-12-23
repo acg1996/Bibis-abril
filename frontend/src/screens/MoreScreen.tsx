@@ -115,7 +115,7 @@ const Profile = () => {
     <section className="card space-y-4">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold">{babyName}</h2>
-        <button className="btn-small flex items-center gap-1" onClick={() => openForm({ entity: 'profile', record: profile ? { ...profile, id: '1' } : undefined })}><Pencil size={16} /> Editar</button>
+        <button className="btn-small btn-quiet flex items-center gap-1" onClick={() => openForm({ entity: 'profile', record: profile ? { ...profile, id: '1' } : undefined })}><Pencil size={16} /> Editar</button>
       </div>
       <dl className="space-y-3">
         {rows.map(([label, value]) => (
@@ -155,7 +155,7 @@ export const MoreScreen = () => {
   }
   return (
     <div className="p-4 max-w-md mx-auto space-y-5">
-      <button className="flex items-center gap-1 font-medium" onClick={() => setPage(null)}><ChevronLeft size={20} /> Más</button>
+      <button className="flex items-center gap-1 min-h-11 pr-4 font-medium" onClick={() => setPage(null)}><ChevronLeft size={20} /> Más</button>
       <h1 className="text-3xl font-bold">{current.label}</h1>
       {page === 'shopping' && <Shopping />}
       {page === 'milestones' && <Milestones />}

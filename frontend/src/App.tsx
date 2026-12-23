@@ -69,7 +69,7 @@ function Main({ user, parents }: { user: Parent & { email: string }; parents: Pa
 
   return (
     <BabyProvider user={user} parents={parents} reminder={reminder} push={push} openForm={setForm} openBottle={() => setBottle(true)}>
-      <main className="min-h-screen pt-2 pb-32">
+      <main className="min-h-screen pt-[calc(0.5rem+env(safe-area-inset-top))] pb-32">
         <Suspense fallback={<p className="p-10 text-center">Cargando...</p>}>
           {tab === 'home' && <HomeScreen key={visit} onOpenHealth={() => open('health')} />}
           {tab === 'calendar' && <CalendarScreen key={visit} />}
@@ -82,7 +82,7 @@ function Main({ user, parents }: { user: Parent & { email: string }; parents: Pa
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} onClick={() => open(id)} aria-current={tab === id ? 'page' : undefined}
             className={`nav-item ${tab === id ? 'active' : 'inactive'}`}>
-            <Icon size={24} className={id === 'add' ? 'bg-brand-accent text-white rounded-full p-1 size-9 -mt-3' : ''} />
+            <Icon size={24} className={id === 'add' ? 'bg-brand-fill text-white rounded-full p-2.5 size-13 -mt-6 shadow-md' : ''} />
             <span className="text-xs font-bold">{label}</span>
           </button>
         ))}

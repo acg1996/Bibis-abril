@@ -41,10 +41,7 @@ export const Settings = ({ settings, onSaved }: SettingsProps) => {
   }
 
   return (
-    <div className="p-4 max-w-md mx-auto">
       <form className="card space-y-6" onSubmit={saveSettings}>
-        <h2 className="text-2xl font-bold text-brand-text">Ajustes</h2>
-
         <div className="flex flex-col">
           <label htmlFor="baby-name" className="flex items-center gap-2 mb-2 font-medium text-brand-muted">
             <User size={18} /> Nombre del bebé
@@ -88,6 +85,5 @@ export const Settings = ({ settings, onSaved }: SettingsProps) => {
           {saving ? 'Guardando...' : 'Guardar ajustes'}
         </button>
       </form>
-    </div>
   )
 }
