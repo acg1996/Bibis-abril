@@ -12,6 +12,10 @@ if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KE
     </main>,
   )
 } else {
+  // Guarda la app en el móvil para poder abrirla sin conexión.
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}reminder-worker.js`).catch(error => console.warn('Sin modo sin conexión:', error))
+  }
   void import('./App.tsx').then(({ default: App }) => {
     root.render(<StrictMode><App /></StrictMode>)
   }).catch(() => {

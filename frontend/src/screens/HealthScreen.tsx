@@ -6,7 +6,7 @@ import { Timeline } from '../components/Timeline'
 import { isMedicationActive, useBaby } from '../lib/baby'
 import { toEntries } from '../lib/describe'
 import type { Illness } from '../types'
-import { lineChart } from '../utils/charts'
+import { growthChart, lineChart } from '../utils/charts'
 import { dayKey, formatDay, formatWhen } from '../utils/dateHelpers'
 import { createIllnessFile } from '../utils/reportGenerator'
 
@@ -81,7 +81,9 @@ const Growth = () => {
   const growth = data.events.filter(e => e.kind === 'growth')
   const { unit, label } = MEASURES.find(m => m.id === measure)!
   const points = growth.flatMap(e => e[measure] === null ? [] : [{ at: e.started_at, value: e[measure] }]).reverse()
-  const chart = lineChart(label, unit, points)
+  const birth = data.profile?.birth_date
+  const curves = birth ? growthChart(label, unit, measure, points, birth) : null
+  const chart = curves ?? lineChart(label, unit, points)
   return (
     <section className="card">
       <SectionTitle title="Crecimiento" action="Medidas" onAdd={() => openForm({ entity: 'growth' })} />
@@ -91,6 +93,13 @@ const Growth = () => {
         ))}
       </div>
       {chart ? <ChartView key={measure} chart={chart} table={false} /> : <p className="text-brand-muted text-center p-4">Sin datos de {label.toLowerCase()}.</p>}
+      {chart && (
+        <p className="text-xs text-brand-muted mt-3">
+          {curves
+            ? 'Curvas de la OMS para niñas. Es orientativo: importa más cómo evoluciona que un número suelto, y si nació antes de tiempo se mide de otra forma. Coméntalo con su pediatra.'
+            : 'Pon su fecha de nacimiento en Más > Ficha de emergencia para ver los percentiles.'}
+        </p>
+      )}
       {growth.length > 0 && (
         <details className="mt-3">
           <summary className="text-sm font-medium cursor-pointer mb-2">Ver todas las medidas</summary>

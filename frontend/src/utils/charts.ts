@@ -1,4 +1,5 @@
-import { addDays, dayKey, formatDate, formatTime } from './dateHelpers'
+import { addDays, dayKey, formatAge, formatDate, formatTime, minutesBetween, parseDay } from './dateHelpers'
+import { MAX_AGE_DAYS, MONTH_DAYS, percentileOf, percentileText, valueAt, type Measure } from './growth'
 
 /**
  * Las gráficas se describen con formas simples en un lienzo de 320 de ancho.
@@ -144,6 +145,60 @@ export function lineChart(title: string, unit: string, points: { at: string; val
       label: `${decimal(p.value)} ${unit}`, text: `${formatDate(p.at)}, ${formatTime(p.at)}`,
     })),
     table: { head: ['Fecha', title], rows: points.map(p => [`${formatDate(p.at)}, ${formatTime(p.at)}`, `${decimal(p.value)} ${unit}`]) },
+  }
+}
+
+/** Percentiles que se dibujan, con su desviación típica. */
+const CURVES = [[3, -1.880794], [15, -1.036433], [50, 0], [85, 1.036433], [97, 1.880794]] as const
+export const CURVE = '#B8AFA0'
+
+/** Una medida sobre las curvas de la OMS para niñas. Devuelve null si no hay nada dentro de los dos primeros años. */
+export function growthChart(title: string, unit: string, measure: Measure, points: { at: string; value: number }[], birth: string): Chart | null {
+  const start = parseDay(birth)
+  const age = (at: string) => Math.floor(minutesBetween(start, at) / 1440)
+  const shown = points.filter(p => age(p.at) >= 0 && age(p.at) <= MAX_AGE_DAYS)
+  if (shown.length === 0) return null
+  const height = 200
+  const bottom = height - PAD.bottom
+  const right = CHART_WIDTH - 26
+  const ages = shown.map(p => age(p.at))
+  const values = shown.map(p => p.value)
+  const lastDay = Math.min(MAX_AGE_DAYS, Math.max(91, ages[ages.length - 1] * 1.25))
+  const lowest = Math.min(valueAt(measure, 0, CURVES[0][1]), ...values)
+  const highest = Math.max(valueAt(measure, lastDay, CURVES[4][1]), ...values)
+  const step = niceStep(highest - lowest)
+  const low = Math.floor(lowest / step) * step
+  const high = Math.ceil(highest / step) * step
+  const x = (day: number) => PAD.left + 6 + day / lastDay * (right - PAD.left - 6)
+  const y = (value: number) => bottom - (value - low) / (high - low) * (bottom - PAD.top)
+  const shapes: Shape[] = []
+  for (let tick = low; tick <= high + step / 2; tick += step) {
+    shapes.push({ t: 'line', points: [[PAD.left, y(tick)], [right, y(tick)]], stroke: GRID, width: 1 })
+    shapes.push(text(PAD.left - 6, y(tick) + 3.5, decimal(tick), 'end'))
+  }
+  for (const [name, z] of CURVES) {
+    const line = Array.from({ length: 41 }, (_, i): [number, number] => [x(lastDay * i / 40), y(valueAt(measure, lastDay * i / 40, z))])
+    shapes.push({ t: 'line', points: line, stroke: CURVE, width: name === 50 ? 2 : 1 })
+    shapes.push(text(right + 4, line[40][1] + 3.5, `P${name}`, 'start'))
+  }
+  // Semanas al principio y meses después, sin amontonar las etiquetas.
+  const weekly = lastDay <= 120
+  const unitDays = weekly ? 28 : MONTH_DAYS * Math.ceil(lastDay / MONTH_DAYS / 6)
+  for (let day = 0; day <= lastDay; day += unitDays) {
+    shapes.push(text(x(day), height - 5, day === 0 ? 'Nace' : weekly ? `${day / 7} sem` : `${Math.round(day / MONTH_DAYS)} m`))
+  }
+  const xs = ages.map(x)
+  const end = shown.length - 1
+  if (end > 0) shapes.push({ t: 'line', points: shown.map((p, i): [number, number] => [xs[i], y(p.value)]), stroke: COLORS.clay, width: 2 })
+  shown.forEach((p, i) => shapes.push({ t: 'dot', x: xs[i], y: y(p.value), r: 4, fill: COLORS.clay }))
+  const percentile = (i: number) => percentileText(percentileOf(measure, ages[i], values[i])!)
+  return {
+    title, subtitle: `${unit}, sobre los percentiles de la OMS para niñas`, height, shapes, legend: [], axis: 'x', selected: end,
+    hits: shown.map((p, i) => ({
+      from: i === 0 ? 0 : (xs[i - 1] + xs[i]) / 2, to: i === end ? CHART_WIDTH : (xs[i] + xs[i + 1]) / 2,
+      label: `${decimal(p.value)} ${unit}`, text: `${percentile(i)} · ${formatDate(p.at)}, ${formatAge(birth, new Date(p.at)) || 'al nacer'}`,
+    })),
+    table: { head: ['Fecha', title, 'Percentil'], rows: shown.map((p, i) => [formatDate(p.at), `${decimal(p.value)} ${unit}`, percentile(i).replace('Percentil ', '')]) },
   }
 }
 

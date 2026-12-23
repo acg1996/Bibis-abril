@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
-  Baby, Bean, Bell, CalendarDays, ChevronLeft, ChevronRight, Droplet, Droplets, HeartPulse, Milk, Moon, Pill, Sun, Syringe,
+  Archive, Baby, Bean, Bell, CalendarDays, ChevronLeft, ChevronRight, Droplet, Droplets, HeartPulse, Milk, Moon, Pill, Sun, Syringe,
 } from 'lucide-react'
 import { AlarmPicker } from '../components/AlarmPicker'
 import { Timeline } from '../components/Timeline'
 import { isMedicationActive, useBaby } from '../lib/baby'
-import { fetchDay, type DayRecords } from '../lib/db'
+import { fetchDay, peekDay, type DayRecords } from '../lib/db'
 import { describeFeeding, toEntries } from '../lib/describe'
 import type { Medication } from '../types'
 import {
@@ -80,7 +80,7 @@ const QuickActions = () => {
   return (
     <section aria-label="Apuntar rápido" className="grid grid-cols-3 gap-2">
       {actions.map(({ label, icon: Icon, tone, onClick, on }) => (
-        <button key={label} disabled={busy} onClick={onClick} className={`choice bg-brand-surface flex flex-col items-center gap-1 text-sm font-bold ${on ? 'selected' : ''}`}>
+        <button key={label} disabled={busy} onClick={onClick} className={`choice flex flex-col items-center gap-1 text-sm font-bold ${on ? 'selected' : 'bg-brand-surface'}`}>
           <Icon size={26} className={on ? '' : tone} /> {label}
         </button>
       ))}
@@ -121,20 +121,27 @@ const MedicineRow = ({ medication }: { medication: Medication }) => {
   )
 }
 
-const Today = ({ vitamin }: { vitamin: { at: string; by: string | null } | null }) => {
-  const { data, openForm, quickAdd, nameOf } = useBaby()
+const BACKUP_DAYS = 30
+
+const Today = ({ vitamin, onOpenSettings }: { vitamin: { at: string; by: string | null } | null; onOpenSettings: () => void }) => {
+  const { offline, data, openForm, quickAdd, nameOf } = useBaby()
   const [busy, setBusy] = useState(false)
   const soon = addDays(new Date(), 2)
   const appointments = data.appointments.filter(a => startOfDay(a.starts_at) >= startOfDay() && new Date(a.starts_at) < soon)
   const weekAhead = dayKey(addDays(new Date(), 7))
   const vaccines = data.vaccines.filter(v => !v.given_on && v.due_on && v.due_on <= weekAhead)
 
+  const lastBackup = data.settings?.last_backup_at // sin definir = la base de datos aún no lo guarda
+  const backupDue = lastBackup !== undefined && (!lastBackup || new Date(lastBackup) < addDays(new Date(), -BACKUP_DAYS))
+
   const giveVitamin = async () => {
     if (busy) return
     setBusy(true)
     // Por si la acaba de apuntar el otro padre.
     const already = await fetchDay(new Date()).then(day => day.vitamins.length > 0, () => false)
-    if (!already || window.confirm('La vitamina D de hoy ya está apuntada. ¿Apuntar otra?')) {
+    const question = already ? 'La vitamina D de hoy ya está apuntada. ¿Apuntar otra?'
+      : offline ? 'Sin conexión no se puede saber si ya se la han dado hoy. Preguntad antes. ¿Apuntarla?' : ''
+    if (!question || window.confirm(question)) {
       await quickAdd('vitamin_d', { took: true }, 'Vitamina D apuntada')
     }
     setBusy(false)
@@ -166,6 +173,18 @@ const Today = ({ vitamin }: { vitamin: { at: string; by: string | null } | null 
             </button>
           </li>
         ))}
+        {backupDue && (
+          <li>
+            <button className="row" onClick={onOpenSettings}>
+              <Archive size={20} className="text-brand-accent shrink-0" />
+              <span className="flex-1">
+                <span className="block font-bold">Hacer una copia de seguridad</span>
+                <span className="block text-sm text-brand-muted">{lastBackup ? `La última es del ${formatDate(lastBackup)}` : 'Aún no hay ninguna'}</span>
+              </span>
+              <ChevronRight size={20} />
+            </button>
+          </li>
+        )}
         {vaccines.map(v => (
           <li key={v.id}>
             <button className="row" onClick={() => openForm({ entity: 'vaccine', record: { ...v } })}>
@@ -182,7 +201,7 @@ const Today = ({ vitamin }: { vitamin: { at: string; by: string | null } | null 
   )
 }
 
-export const HomeScreen = ({ onOpenHealth }: { onOpenHealth: () => void }) => {
+export const HomeScreen = ({ onOpenHealth, onOpenSettings }: { onOpenHealth: () => void; onOpenSettings: () => void }) => {
   const { data, babyName, push, version, openIllness, reminder } = useBaby()
   const [day, setDay] = useState(() => dayKey())
   const [today, setToday] = useState(() => dayKey())
@@ -201,6 +220,9 @@ export const HomeScreen = ({ onOpenHealth }: { onOpenHealth: () => void }) => {
       }
       try {
         const selected = startOfDay(`${day}T00:00`)
+        // Mientras carga, lo último que se vio.
+        const saved = peekDay(selected)
+        if (saved) setRecords(previous => previous?.day === day ? previous : { day, data: saved })
         const [shown, now] = await Promise.all([fetchDay(selected), day === current ? null : fetchDay(new Date())])
         if (!active) return
         setRecords({ day, data: shown })
@@ -265,7 +287,7 @@ export const HomeScreen = ({ onOpenHealth }: { onOpenHealth: () => void }) => {
           Durmiendo desde {formatWhen(data.sleeping.started_at)} ({formatDuration(minutesBetween(data.sleeping.started_at, new Date(reminder.now)))})
         </p>
       )}
-      <Today vitamin={vitamin ? { at: vitamin.created_at, by: vitamin.logged_by } : null} />
+      <Today vitamin={vitamin ? { at: vitamin.created_at, by: vitamin.logged_by } : null} onOpenSettings={onOpenSettings} />
 
       <section className="card">
         <div className="flex items-center justify-between mb-4">

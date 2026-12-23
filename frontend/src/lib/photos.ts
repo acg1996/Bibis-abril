@@ -24,6 +24,20 @@ export async function uploadPhoto(file: File): Promise<string> {
   return path
 }
 
+export async function downloadPhoto(path: string): Promise<Blob> {
+  const { data, error } = await supabase.storage.from(BUCKET).download(path)
+  if (error) throw error
+  return data
+}
+
+/** Vuelve a subir una foto de una copia. Devuelve false si no se puede. */
+export async function restorePhoto(path: string, base64: string): Promise<boolean> {
+  const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0))
+  const { error } = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: 'image/jpeg', upsert: true })
+  if (error) console.error('No se pudo restaurar la foto:', error)
+  return !error
+}
+
 export const deletePhoto = async (path: string) => {
   const { error } = await supabase.storage.from(BUCKET).remove([path])
   if (error) console.warn('No se pudo borrar la foto:', error)

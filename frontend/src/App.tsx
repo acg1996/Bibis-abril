@@ -9,9 +9,12 @@ import { RecordForm } from './components/RecordForm'
 import { Sheet } from './components/Sheet'
 import { useAlarmSound } from './lib/alarmSound'
 import { BabyProvider, useBaby, type FormRequest } from './lib/baby'
+import { savedText, type Saved } from './lib/db'
+import { cached, clearCache, readCache, setOfflineUser } from './lib/offline'
 import { usePush } from './lib/push'
 import { useNextFeeding } from './lib/reminders'
-import { supabase } from './lib/supabase'
+import { storedUser, supabase } from './lib/supabase'
+import type { PageId } from './screens/MoreScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import type { Parent } from './types'
 
@@ -31,11 +34,11 @@ type TabId = Exclude<typeof TABS[number]['id'], 'add'>
 
 const BottleSheet = ({ onClose }: { onClose: () => void }) => {
   const { data, parents, reminder, refresh, notify } = useBaby()
-  const handleSaved = async (alarmsFor: string[]) => {
+  const handleSaved = async (alarmsFor: string[], saved: Saved) => {
     const alarmsOk = await reminder.onFeedingSaved(alarmsFor)
     await refresh()
     notify(alarmsOk
-      ? { ok: true, text: 'Biberón apuntado' }
+      ? { ok: true, text: savedText('Biberón apuntado', saved) }
       : { ok: false, text: 'El biberón se ha guardado, pero no la alarma. Ponla desde Inicio.' })
     onClose()
     return alarmsOk
@@ -52,17 +55,19 @@ function Main({ user, parents }: { user: Parent & { email: string }; parents: Pa
   const push = usePush()
   useAlarmSound(reminder.ringing)
   const [tab, setTab] = useState<TabId>('home')
+  const [page, setPage] = useState<PageId | null>(null) // apartado de Más que se abre
   const [visit, setVisit] = useState(0) // al tocar una pestaña se vuelve a su portada
   const [adding, setAdding] = useState(false)
   const [bottle, setBottle] = useState(false)
   const [form, setForm] = useState<FormRequest | null>(null)
 
-  const open = (id: typeof TABS[number]['id']) => {
+  const open = (id: typeof TABS[number]['id'], section: PageId | null = null) => {
     if (id === 'add') {
       setAdding(true)
       return
     }
     setTab(id)
+    setPage(section)
     setVisit(v => v + 1)
     window.scrollTo(0, 0)
   }
@@ -71,10 +76,10 @@ function Main({ user, parents }: { user: Parent & { email: string }; parents: Pa
     <BabyProvider user={user} parents={parents} reminder={reminder} push={push} openForm={setForm} openBottle={() => setBottle(true)}>
       <main className="min-h-screen pt-[calc(0.5rem+env(safe-area-inset-top))] pb-32">
         <Suspense fallback={<p className="p-10 text-center">Cargando...</p>}>
-          {tab === 'home' && <HomeScreen key={visit} onOpenHealth={() => open('health')} />}
+          {tab === 'home' && <HomeScreen key={visit} onOpenHealth={() => open('health')} onOpenSettings={() => open('more', 'settings')} />}
           {tab === 'calendar' && <CalendarScreen key={visit} />}
           {tab === 'health' && <HealthScreen key={visit} />}
-          {tab === 'more' && <MoreScreen key={visit} />}
+          {tab === 'more' && <MoreScreen key={visit} initialPage={page} />}
         </Suspense>
       </main>
 
@@ -96,15 +101,21 @@ function Main({ user, parents }: { user: Parent & { email: string }; parents: Pa
   )
 }
 
+const PARENTS = 'padres'
+
 function App() {
-  const [user, setUser] = useState<User | null | undefined>(undefined) // undefined = comprobando
-  const [parents, setParents] = useState<Parent[] | null>(null)
+  const [user, setUser] = useState<User | null | undefined>(() => storedUser() ?? undefined) // undefined = comprobando
+  const [parents, setParents] = useState(() => readCache<Parent[]>(PARENTS) ?? null)
   const [loadError, setLoadError] = useState(false)
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
     // Se conserva el mismo objeto al renovar la sesión para no recargar la pantalla.
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // Sin conexión no se puede renovar la sesión, pero sigue guardada en el móvil.
+      if (event === 'INITIAL_SESSION' && !session && storedUser()) return
+      // Lo pendiente de enviar se conserva: la sesión puede haber caducado.
+      if (event === 'SIGNED_OUT') clearCache()
       setUser(previous => previous?.id === session?.user.id && previous !== undefined ? previous : session?.user ?? null)
     })
     return () => data.subscription.unsubscribe()
@@ -113,26 +124,39 @@ function App() {
   const userId = user?.id
   const loadParents = useCallback(async () => {
     setLoadError(false)
-    const { data, error } = await supabase.from('parents').select('user_id,name').order('name')
-    if (error) {
+    try {
+      const { value, stale } = await cached<Parent[]>(PARENTS, async () => {
+        const { data, error } = await supabase.from('parents').select('user_id,name').order('name')
+        if (error) throw error
+        return data
+      })
+      if (value.some(parent => parent.user_id === userId)) {
+        setNotice('')
+        setParents(value)
+      } else if (stale) {
+        setLoadError(true)
+      } else {
+        setNotice('Este usuario no tiene acceso a Bibis.')
+        await supabase.auth.signOut({ scope: 'local' })
+      }
+    } catch {
       setLoadError(true)
-    } else if (!data.some(parent => parent.user_id === userId)) {
-      setNotice('Este usuario no tiene acceso a Bibis.')
-      await supabase.auth.signOut({ scope: 'local' })
-    } else {
-      setNotice('')
-      setParents(data)
     }
   }, [userId])
 
   useEffect(() => {
-    setParents(null)
-    if (userId) void loadParents()
+    if (!userId) {
+      setParents(null)
+      return
+    }
+    setOfflineUser(userId)
+    void loadParents()
   }, [userId, loadParents])
 
   if (user === undefined) return <p className="p-10 text-center">Cargando...</p>
   if (user === null) return <Login key={notice} notice={notice} />
-  if (loadError) {
+  const parent = parents?.find(p => p.user_id === user.id)
+  if (loadError && !parent) {
     return (
       <div className="app-start-message" role="alert">
         <p>No se pudo conectar con los datos.</p>
@@ -140,7 +164,6 @@ function App() {
       </div>
     )
   }
-  const parent = parents?.find(p => p.user_id === user.id)
   if (!parents || !parent) return <p className="p-10 text-center">Cargando...</p>
   return <Main key={user.id} user={{ ...parent, email: user.email ?? '' }} parents={parents} />
 }

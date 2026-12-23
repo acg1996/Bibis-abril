@@ -30,6 +30,7 @@
   --chart-violet: #4a3aa7;
   --chart-amber: #eda100;
   --chart-grid: #ECE8DC;
+  --chart-curve: #B8AFA0;
   --chart-sleep: #C9C3EE;
 }
 
@@ -67,6 +68,7 @@
     --chart-violet: #9085e9;
     --chart-amber: #c98500;
     --chart-grid: #3A3430;
+    --chart-curve: #7D736A;
     --chart-sleep: #4A4372;
   }
 }

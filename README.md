@@ -9,6 +9,9 @@ Aplicación web para que los padres de **Abril** lleven juntos su día a día: t
 - **Calendario**: citas médicas, vacunas, hitos y días en que ha estado mala
 - **Salud**: enfermedades, medicinas, vacunas y crecimiento, con PDF para el pediatra
 - **Más**: lista de la compra, hitos con foto, ficha de emergencia, reportes PDF y ajustes
+- Funciona sin conexión: lo apuntado se guarda en el móvil y se envía solo al volver la red
+- Copia de seguridad en un archivo, con fotos, y restauración de lo que falte
+- Percentiles de crecimiento de la OMS (niñas, de 0 a 24 meses), orientativos
 - Avisos y alarmas en el móvil aunque la app esté cerrada, para uno mismo o para el otro padre
 
 ## Tech Stack
@@ -40,11 +43,11 @@ VITE_SUPABASE_ANON_KEY=tu_anon_key
 ```
 Bibis-abril/
 ├── frontend/
-│   ├── public/reminder-worker.js   # Recibe los avisos
+│   ├── public/reminder-worker.js   # Recibe los avisos y guarda la app para abrirla sin conexión
 │   └── src/
 │       ├── components/             # Formularios y piezas comunes
 │       ├── screens/                # Inicio, Calendario, Salud y Más
-│       ├── lib/                    # Datos, sesión, avisos y alarmas
+│       ├── lib/                    # Datos, sesión, cola sin conexión, copias, avisos y alarmas
 │       └── utils/                  # Fechas y reportes PDF
 ├── migrations/                     # SQL de la base de datos
 └── supabase/functions/avisos/      # Envía los avisos
@@ -58,7 +61,7 @@ Bibis-abril/
 
 ## Puesta en marcha
 
-Los pasos de Supabase y de cada móvil están en `PUBLICAR_LOGIN_Y_AVISOS.md`.
+Los pasos de Supabase y de cada móvil están en `PUBLICAR_LOGIN_Y_AVISOS.md`. Después se ejecuta `migrations/copias_y_registro.sql`.
 
 ---
 

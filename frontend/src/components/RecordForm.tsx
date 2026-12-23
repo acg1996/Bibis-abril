@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { useBaby, type FormRequest } from '../lib/baby'
-import { deleteRow, errorText, saveRow, type Row } from '../lib/db'
+import { deleteRow, errorText, savedText, saveRow, type Row } from '../lib/db'
 import { getEntity, type Field } from '../lib/entities'
 import { deletePhoto, uploadPhoto, usePhotoUrl } from '../lib/photos'
 import { supabase } from '../lib/supabase'
-import { dayKey, toLocalInput } from '../utils/dateHelpers'
+import { canTry } from '../lib/offline'
+import { dayKey, formatWhen, toLocalInput } from '../utils/dateHelpers'
 import { Sheet } from './Sheet'
 import { TimeChips } from './TimeChips'
 
@@ -76,7 +77,12 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
     const problem = validate()
     setError(problem)
     if (problem) return
+    if (photo && !canTry()) {
+      setError('Las fotos necesitan conexión. Guárdalo sin foto y añádela después.')
+      return
+    }
     setSaving(true)
+    let text = 'Guardado'
     let uploaded: string | null = null
     try {
       const row: Row = Object.fromEntries(entity.fields.map(field => [field.name, toColumn(field, values[field.name])]))
@@ -88,7 +94,7 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
         const { error: failure } = await supabase.from('baby_profile').upsert({ id: 1, ...row })
         if (failure) throw failure
       } else {
-        await saveRow(entity.table, record ? row : { ...entity.fixed, ...row }, record?.id)
+        text = savedText(text, await saveRow(entity.table, record ? row : { ...entity.fixed, ...row }, record?.id))
       }
     } catch (err) {
       console.error('Error al guardar:', err)
@@ -98,14 +104,15 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
       return
     }
     if (uploaded && record?.photo_path) await deletePhoto(String(record.photo_path))
-    await finish('Guardado')
+    await finish(text)
   }
 
   const handleDelete = async () => {
     if (!record || !window.confirm('¿Borrar este registro? No se puede deshacer.')) return
     setSaving(true)
+    let text = 'Borrado'
     try {
-      await deleteRow(entity.table, record.id)
+      text = savedText(text, await deleteRow(entity.table, record.id))
     } catch (err) {
       console.error('Error al borrar:', err)
       setError(errorText(err))
@@ -113,7 +120,7 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
       return
     }
     if (record.photo_path) await deletePhoto(String(record.photo_path))
-    await finish('Borrado')
+    await finish(text)
   }
 
   const renderField = (field: Field) => {
@@ -183,6 +190,14 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
     <Sheet title={entity.title} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-5">
         {entity.fields.map(renderField)}
+        {record && 'saved_at' in record && (
+          <p className="text-sm text-brand-muted">
+            {record.saved_at
+              ? `Apuntado ${[baby.nameOf(record.logged_by as string | null)].filter(Boolean).map(name => `por ${name} `).join('')}(${formatWhen(String(record.saved_at))})`
+              : 'De este registro no se sabe cuándo se apuntó.'}
+            {record.pending ? ' · Sin enviar' : ''}
+          </p>
+        )}
         {record && request.entity !== 'profile' && (
           <button type="button" disabled={saving} onClick={() => void handleDelete()} className="w-full text-red-700 font-medium flex items-center justify-center gap-2 py-2">
             <Trash2 size={18} /> Borrar
