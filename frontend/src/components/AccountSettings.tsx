@@ -1,0 +1,105 @@
+import { useState } from 'react'
+import { Bell, KeyRound, LogOut } from 'lucide-react'
+import { changePassword, MIN_PASSWORD_LENGTH } from '../lib/auth'
+import { unsubscribePush, type Push } from '../lib/push'
+import { supabase } from '../lib/supabase'
+
+const PUSH_TEXT: Record<Push['status'], string> = {
+  loading: 'Comprobando...',
+  unsupported: 'En iPhone, añade Bibis a la pantalla de inicio y ábrela desde su icono.',
+  denied: 'Bloqueados: permite las notificaciones de Bibis en los ajustes del dispositivo.',
+  off: 'Desactivados en este dispositivo.',
+  on: 'Activados en este dispositivo, también con Bibis cerrada.',
+}
+
+export const AccountSettings = ({ name, email, push }: { name: string; email: string; push: Push }) => {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const handlePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (saving) return
+    if (next !== repeat) {
+      setMessage({ ok: false, text: 'Las contraseñas nuevas no coinciden.' })
+      return
+    }
+    setSaving(true)
+    setMessage(null)
+    const error = await changePassword(email, current, next)
+    setSaving(false)
+    if (error) {
+      setMessage({ ok: false, text: error })
+      return
+    }
+    setCurrent('')
+    setNext('')
+    setRepeat('')
+    setMessage({ ok: true, text: 'Contraseña cambiada.' })
+  }
+
+  const handleSignOut = async () => {
+    // Al salir, este dispositivo deja de recibir los avisos de este usuario.
+    await unsubscribePush().catch(() => {})
+    await supabase.auth.signOut({ scope: 'local' })
+  }
+
+  const fields = [
+    { id: 'current-password', label: 'Contraseña actual', value: current, set: setCurrent, auto: 'current-password', min: undefined },
+    { id: 'new-password', label: 'Contraseña nueva', value: next, set: setNext, auto: 'new-password', min: MIN_PASSWORD_LENGTH },
+    { id: 'repeat-password', label: 'Repite la contraseña nueva', value: repeat, set: setRepeat, auto: 'new-password', min: MIN_PASSWORD_LENGTH },
+  ]
+
+  return (
+    <div className="p-4 max-w-md mx-auto space-y-5">
+      <section className="card space-y-4">
+        <h2 className="text-xl font-bold text-brand-text flex items-center gap-2"><Bell size={20} /> Avisos</h2>
+        <p className="text-sm text-brand-muted" role="status">{push.message || PUSH_TEXT[push.status]}</p>
+        {push.status === 'off' && (
+          <button className="btn-primary w-full" onClick={() => void push.enable()}>Activar avisos</button>
+        )}
+        {push.status === 'on' && (
+          <div className="flex gap-2">
+            <button className="btn-primary flex-1" onClick={() => void push.test()}>Probar</button>
+            <button className="btn-secondary flex-1" onClick={() => void push.disable()}>Desactivar</button>
+          </div>
+        )}
+      </section>
+
+      <form className="card space-y-4" onSubmit={handlePassword}>
+        <h2 className="text-xl font-bold text-brand-text flex items-center gap-2"><KeyRound size={20} /> Contraseña de {name}</h2>
+        <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+        {fields.map(field => (
+          <div key={field.id}>
+            <label htmlFor={field.id} className="text-sm font-medium text-brand-muted">{field.label}</label>
+            <input
+              id={field.id}
+              type="password"
+              required
+              minLength={field.min}
+              maxLength={60}
+              autoComplete={field.auto}
+              value={field.value}
+              onChange={e => field.set(e.target.value)}
+              className="field w-full mt-2"
+            />
+          </div>
+        ))}
+        {message && (
+          <p role={message.ok ? 'status' : 'alert'} className={`text-sm font-medium ${message.ok ? 'text-green-700' : 'text-red-700'}`}>
+            {message.text}
+          </p>
+        )}
+        <button type="submit" disabled={saving} className="btn-primary w-full">
+          {saving ? 'Cambiando...' : 'Cambiar contraseña'}
+        </button>
+      </form>
+
+      <button className="btn-secondary w-full flex items-center justify-center gap-2" onClick={() => void handleSignOut()}>
+        <LogOut size={18} /> Cerrar sesión de {name}
+      </button>
+    </div>
+  )
+}

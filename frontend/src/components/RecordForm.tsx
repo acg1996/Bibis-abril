@@ -1,0 +1,194 @@
+import { useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import { useBaby, type FormRequest } from '../lib/baby'
+import { deleteRow, errorText, saveRow, type Row } from '../lib/db'
+import { getEntity, type Field } from '../lib/entities'
+import { deletePhoto, uploadPhoto, usePhotoUrl } from '../lib/photos'
+import { supabase } from '../lib/supabase'
+import { dayKey, toLocalInput } from '../utils/dateHelpers'
+import { Sheet } from './Sheet'
+
+type Value = string | boolean
+
+const toInput = (field: Field, value: unknown): Value => {
+  if (field.type === 'checkbox') return Boolean(value)
+  if (value === null || value === undefined) return ''
+  if (field.type === 'datetime') return toLocalInput(value === 'now' ? new Date() : String(value))
+  if (field.type === 'date') return value === 'now' ? dayKey() : String(value)
+  return String(value)
+}
+
+const toColumn = (field: Field, value: Value): unknown => {
+  if (typeof value === 'boolean') return value
+  const text = value.trim()
+  if (text === '') return null
+  if (field.type === 'number') return Number(text)
+  if (field.type === 'datetime') return new Date(text).toISOString()
+  return text
+}
+
+const Photo = ({ path }: { path: string }) => {
+  const url = usePhotoUrl(path)
+  return url && <img src={url} alt="" className="rounded-xl max-h-48 mt-2" />
+}
+
+export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose: () => void }) => {
+  const baby = useBaby()
+  const { record, defaults } = request
+  // La definición se fija al abrir para que un refresco no cambie el formulario a medias.
+  const [entity] = useState(() => getEntity(request.entity, baby))
+  const [values, setValues] = useState<Record<string, Value>>(() => Object.fromEntries(entity.fields.map(field =>
+    [field.name, toInput(field, record ? record[field.name] : defaults?.[field.name] ?? field.initial)])))
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const set = (name: string, value: Value) => setValues(current => ({ ...current, [name]: value }))
+
+  const validate = (): string => {
+    for (const field of entity.fields) {
+      const value = values[field.name]
+      if (field.required && value === '') return `Falta: ${field.label.toLowerCase()}.`
+      if (field.past && value) {
+        const future = field.type === 'date' ? String(value) > dayKey() : new Date(String(value)) > new Date()
+        if (future) return `${field.label}: no puede ser una fecha futura.`
+      }
+    }
+    if (entity.range) {
+      const [start, end] = entity.range.map(name => String(values[name]))
+      if (end && end < start) return 'El final no puede ser anterior al inicio.'
+    }
+    if (request.entity === 'growth' && !values.weight_kg && !values.height_cm && !values.head_cm) return 'Pon al menos una medida.'
+    if (request.entity === 'medication' && values.remind && !values.interval_hours) return 'Para avisar hace falta indicar cada cuántas horas.'
+    return ''
+  }
+
+  const finish = async (text: string) => {
+    await baby.refresh()
+    baby.notify({ ok: true, text })
+    onClose()
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (saving) return
+    const problem = validate()
+    setError(problem)
+    if (problem) return
+    setSaving(true)
+    let uploaded: string | null = null
+    try {
+      const row: Row = Object.fromEntries(entity.fields.map(field => [field.name, toColumn(field, values[field.name])]))
+      if (photo) {
+        uploaded = await uploadPhoto(photo)
+        row.photo_path = uploaded
+      }
+      if (request.entity === 'profile') {
+        const { error: failure } = await supabase.from('baby_profile').upsert({ id: 1, ...row })
+        if (failure) throw failure
+      } else {
+        await saveRow(entity.table, record ? row : { ...entity.fixed, ...row }, record?.id)
+      }
+    } catch (err) {
+      console.error('Error al guardar:', err)
+      if (uploaded) await deletePhoto(uploaded)
+      setError(errorText(err))
+      setSaving(false)
+      return
+    }
+    if (uploaded && record?.photo_path) await deletePhoto(String(record.photo_path))
+    await finish('Guardado')
+  }
+
+  const handleDelete = async () => {
+    if (!record || !window.confirm('¿Borrar este registro? No se puede deshacer.')) return
+    setSaving(true)
+    try {
+      await deleteRow(entity.table, record.id)
+    } catch (err) {
+      console.error('Error al borrar:', err)
+      setError(errorText(err))
+      setSaving(false)
+      return
+    }
+    if (record.photo_path) await deletePhoto(String(record.photo_path))
+    await finish('Borrado')
+  }
+
+  const renderField = (field: Field) => {
+    const id = `campo-${field.name}`
+    const value = values[field.name]
+    const common = { id, required: field.required, className: 'field w-full mt-2', value: String(value) }
+    if (field.type === 'checkbox') {
+      return (
+        <label key={field.name} className="flex items-center gap-3 font-medium">
+          <input type="checkbox" className="size-5 accent-brand-accent" checked={Boolean(value)} onChange={e => set(field.name, e.target.checked)} />
+          {field.label}
+        </label>
+      )
+    }
+    if (field.type === 'choice') {
+      return (
+        <fieldset key={field.name}>
+          <legend className="text-sm font-medium text-brand-muted mb-2">{field.label}</legend>
+          <div className="flex gap-2">
+            {field.options?.map(option => (
+              <button key={option.value} type="button" aria-pressed={value === option.value}
+                onClick={() => set(field.name, option.value)}
+                className={`choice flex-1 font-bold ${value === option.value ? 'selected' : ''}`}>{option.label}</button>
+            ))}
+          </div>
+        </fieldset>
+      )
+    }
+    return (
+      <div key={field.name}>
+        <label htmlFor={id} className="text-sm font-medium text-brand-muted">{field.label}</label>
+        {field.type === 'textarea' && (
+          <textarea {...common} rows={3} maxLength={2000} placeholder={field.placeholder} onChange={e => set(field.name, e.target.value)} />
+        )}
+        {field.type === 'select' && (
+          <select {...common} onChange={e => set(field.name, e.target.value)}>
+            <option value="">{field.required ? 'Elige...' : 'Nada'}</option>
+            {field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        )}
+        {field.type === 'photo' && (
+          <>
+            {value && !photo && <Photo path={String(value)} />}
+            <input id={id} type="file" accept="image/*" className="field w-full mt-2" onChange={e => setPhoto(e.target.files?.[0] ?? null)} />
+          </>
+        )}
+        {(field.type === 'text' || field.type === 'number' || field.type === 'date' || field.type === 'datetime') && (
+          <input
+            {...common}
+            type={field.type === 'datetime' ? 'datetime-local' : field.type}
+            inputMode={field.type === 'number' ? 'decimal' : undefined}
+            step={field.type === 'number' ? 'any' : undefined}
+            min={field.min}
+            max={field.max}
+            maxLength={field.type === 'text' ? 200 : undefined}
+            placeholder={field.placeholder}
+            onChange={e => set(field.name, e.target.value)}
+          />
+        )}
+        {field.hint && <p className="text-xs text-brand-muted mt-1">{field.hint}</p>}
+      </div>
+    )
+  }
+
+  return (
+    <Sheet title={entity.title} onClose={onClose}>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {entity.fields.map(renderField)}
+        {error && <p role="alert" className="text-sm text-red-700 font-medium">{error}</p>}
+        <button type="submit" disabled={saving} className="btn-primary w-full">{saving ? 'Guardando...' : 'Guardar'}</button>
+        {record && request.entity !== 'profile' && (
+          <button type="button" disabled={saving} onClick={() => void handleDelete()} className="w-full text-red-700 font-medium flex items-center justify-center gap-2 py-2">
+            <Trash2 size={18} /> Borrar
+          </button>
+        )}
+      </form>
+    </Sheet>
+  )
+}

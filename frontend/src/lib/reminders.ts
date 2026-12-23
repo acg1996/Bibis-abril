@@ -1,111 +1,101 @@
-import { useEffect, useState } from 'react'
-import { DEFAULT_INTERVAL_MINUTES } from '../types'
+import { useCallback, useEffect, useState } from 'react'
+import { DEFAULT_INTERVAL_MINUTES, type Alarm, type Feeding } from '../types'
 import { supabase } from './supabase'
 
-const FEEDING_SAVED = 'bibis-feeding-saved'
-const REFRESH_MS = 120000 // consulta a Supabase
-const CHECK_MS = 15000 // comprobación local, sin red
+const CHECK_MS = 5000 // comprobación local, sin red
+const RING_LIMIT_MS = 30 * 60000
 
-/** Avisa al recordatorio de que hay una toma nueva para que recalcule la próxima. */
-export const notifyFeedingSaved = () => window.dispatchEvent(new Event(FEEDING_SAVED))
-
-async function registerReminderWorker() {
-  if (!('serviceWorker' in navigator)) return null
-  return navigator.serviceWorker.register(`${import.meta.env.BASE_URL}reminder-worker.js`)
+interface NextFeeding {
+  feedingId: string
+  /** Última toma registrada. */
+  last: Feeding
+  time: number
+  alarms: Alarm[]
 }
 
-async function showReminder() {
-  const title = '¡Hora del bibi!'
-  const body = 'Ya toca la próxima toma.'
-  const registration = await registerReminderWorker()
-  if (!registration) {
-    new Notification(title, { body })
-    return
+async function fetchNextFeeding(): Promise<NextFeeding | null> {
+  const { data, error } = await supabase.from('feedings')
+    .select('*,alarms(id,for_user,created_by,acknowledged_at)')
+    .order('created_at', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  if (!data) return null
+  const minutes = data.interval_minutes || DEFAULT_INTERVAL_MINUTES
+  return {
+    feedingId: data.id,
+    last: data,
+    time: new Date(data.created_at).getTime() + minutes * 60000,
+    alarms: data.alarms,
   }
-  await navigator.serviceWorker.ready
-  await registration.showNotification(title, {
-    body,
-    icon: `${import.meta.env.BASE_URL}icon-192.png`,
-    tag: 'bibis-next-feeding',
-  })
 }
 
-export function useFeedingReminder() {
-  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
-    () => 'Notification' in window ? Notification.permission : 'unsupported'
-  )
-  const [due, setDue] = useState(false)
-  const [message, setMessage] = useState('')
+/** Próxima toma y sus alarmas. BabyProvider la actualiza junto con el resto de datos. */
+export function useNextFeeding(userId: string) {
+  const [next, setNext] = useState<NextFeeding | null>(null)
+  const [now, setNow] = useState(Date.now)
+  const [error, setError] = useState('')
 
-  const enable = async () => {
-    if (!('Notification' in window)) {
-      setMessage('En iPhone, añade Bibis a la pantalla de inicio y ábrela desde su icono.')
-      return
-    }
+  const refresh = useCallback(async () => {
     try {
-      const result = await Notification.requestPermission()
-      setPermission(result)
-      setMessage(result === 'granted'
-        ? 'Notificaciones activadas mientras Bibis esté abierta.'
-        : 'Puedes revisar el permiso en Ajustes del dispositivo.')
-      if (result === 'granted') await registerReminderWorker()
-    } catch {
-      setMessage('No se pudo activar el permiso. En iPhone, abre Bibis desde la pantalla de inicio.')
+      const latest = await fetchNextFeeding()
+      setNext(latest)
+      setNow(Date.now())
+      return latest
+    } catch (err) {
+      console.error('Error al consultar la próxima toma:', err)
+      return null
     }
-  }
+  }, [])
 
   useEffect(() => {
-    let active = true
-    let next: { key: string; time: number } | null = null
-
-    const check = async () => {
-      const isDue = next !== null && Date.now() >= next.time
-      setDue(isDue)
-      if (!isDue || !next || permission !== 'granted') return
-      const { key } = next
-      if (localStorage.getItem('bibis-last-reminder') === key) return
-      // Se marca antes de mostrarlo para que dos comprobaciones seguidas no lo repitan.
-      localStorage.setItem('bibis-last-reminder', key)
-      try {
-        await showReminder()
-      } catch (error) {
-        localStorage.removeItem('bibis-last-reminder')
-        console.warn('No se pudo mostrar el recordatorio:', error)
-      }
-    }
-
-    const refresh = async () => {
-      if (document.hidden) return
-      const { data, error } = await supabase.from('feedings')
-        .select('id,created_at,interval_minutes')
-        .order('created_at', { ascending: false }).limit(1).maybeSingle()
-      if (!active || error) return
-      if (data) {
-        const minutes = data.interval_minutes || DEFAULT_INTERVAL_MINUTES
-        const time = new Date(data.created_at).getTime() + minutes * 60000
-        next = { key: `${data.id}:${time}`, time }
-      } else {
-        next = null
-      }
-      void check()
-    }
-
-    const onChange = () => void refresh()
-    void refresh()
-    const refreshTimer = window.setInterval(onChange, REFRESH_MS)
-    const checkTimer = window.setInterval(() => void check(), CHECK_MS)
-    document.addEventListener('visibilitychange', onChange)
-    window.addEventListener(FEEDING_SAVED, onChange)
+    const clock = window.setInterval(() => setNow(Date.now()), CHECK_MS)
     return () => {
-      active = false
-      clearInterval(refreshTimer)
-      clearInterval(checkTimer)
-      document.removeEventListener('visibilitychange', onChange)
-      window.removeEventListener(FEEDING_SAVED, onChange)
+      clearInterval(clock)
     }
-  }, [permission])
+  }, [])
 
-  return { permission, due, message, enable }
+  /** Pone o quita la alarma de la próxima toma para un padre. */
+  const setAlarm = async (forUser: string, on: boolean) => {
+    if (!next) return
+    setError('')
+    const table = supabase.from('alarms')
+    const { error: failure } = on
+      ? await table.upsert({ feeding_id: next.feedingId, for_user: forUser }, { onConflict: 'feeding_id,for_user', ignoreDuplicates: true })
+      : await table.delete().eq('feeding_id', next.feedingId).eq('for_user', forUser)
+    if (failure) {
+      console.error('Error al cambiar la alarma:', failure)
+      setError('No se pudo cambiar la alarma. Inténtalo de nuevo.')
+    }
+    await refresh()
+  }
+
+  /** Tras registrar una toma: pone las alarmas elegidas para la siguiente. */
+  const onFeedingSaved = async (alarmsFor: string[]) => {
+    const latest = await refresh()
+    if (alarmsFor.length === 0) return true
+    if (!latest) return false
+    const { error: failure } = await supabase.from('alarms').upsert(
+      alarmsFor.map(for_user => ({ feeding_id: latest.feedingId, for_user })),
+      { onConflict: 'feeding_id,for_user', ignoreDuplicates: true },
+    )
+    await refresh()
+    return !failure
+  }
+
+  const stopAlarm = async () => {
+    if (!next) return
+    setError('')
+    const { data, error: failure } = await supabase.from('alarms')
+      .update({ acknowledged_at: new Date().toISOString() })
+      .eq('feeding_id', next.feedingId).eq('for_user', userId).select('id')
+    if (failure || data.length === 0) setError('No se pudo parar la alarma. Inténtalo de nuevo.')
+    await refresh()
+  }
+
+  const due = next !== null && now >= next.time
+  const ringing = due && now < next.time + RING_LIMIT_MS &&
+    next.alarms.some(alarm => alarm.for_user === userId && !alarm.acknowledged_at)
+
+  return { next, now, due, ringing, error, refresh, setAlarm, stopAlarm, onFeedingSaved }
 }
 
-export type FeedingReminder = ReturnType<typeof useFeedingReminder>
+export type Reminder = ReturnType<typeof useNextFeeding>

@@ -1,21 +1,21 @@
 # Bibis - Registro de Tomas para Abril
 
 ## Descripción
-Aplicación web para registrar y visualizar las tomas de leche del bebé **Abril**. Incluye recordatorios por notificación push, historial de alimentaciones y generación de reportes.
+Aplicación web para que los padres de **Abril** lleven juntos su día a día: tomas, sueño, pañales, salud y citas.
 
 ## Características
 
-- ✅ Registro de tomas rápidas y manuales
-- ⏰ Alertas de próxima toma (sonido + notificación)
-- 📊 Dashboard con estadísticas diarias
-- 📱 Interfaz responsive (mobile-first)
-- 🔄 Sincronización en tiempo real con Supabase
+- **Inicio**: próxima toma, botones rápidos, medicinas y citas de hoy, y todo lo apuntado cada día
+- **Calendario**: citas médicas, vacunas, hitos y días en que ha estado mala
+- **Salud**: enfermedades, medicinas, vacunas y crecimiento, con PDF para el pediatra
+- **Más**: lista de la compra, hitos con foto, ficha de emergencia, reportes PDF y ajustes
+- Avisos y alarmas en el móvil aunque la app esté cerrada, para uno mismo o para el otro padre
 
 ## Tech Stack
 
 - **Frontend**: React 19 + TypeScript + Vite
 - **Estilos**: Tailwind CSS v4
-- **Backend**: Supabase (basa de datos + Auth)
+- **Backend**: Supabase (base de datos, usuarios, fotos y avisos)
 - **Iconos**: Lucide React
 
 ## Instalación
@@ -40,39 +40,19 @@ VITE_SUPABASE_ANON_KEY=tu_anon_key
 ```
 Bibis-abril/
 ├── frontend/
-│   ├── src/
-│   │   ├── components/     # Componentes reutilizables
-│   │   ├── lib/            # Configuración Supabase
-│   │   ├── models/         # Interfaces y componentes de formularios
-│   │   ├── utils/          # Utilidades helper
-│   │   └── App.tsx         # Componente principal
-├── .gitignore
-├── README.md
-└── package.json
+│   ├── public/reminder-worker.js   # Recibe los avisos
+│   └── src/
+│       ├── components/             # Formularios y piezas comunes
+│       ├── screens/                # Inicio, Calendario, Salud y Más
+│       ├── lib/                    # Datos, sesión, avisos y alarmas
+│       └── utils/                  # Fechas y reportes PDF
+├── migrations/                     # SQL de la base de datos
+└── supabase/functions/avisos/      # Envía los avisos
 ```
 
-## Uso del dashboard
+## Puesta en marcha
 
-### Avisos en iPhone
-
-En Safari, abre la web, pulsa Compartir y elige Añadir a pantalla de inicio.
-Abre Bibis desde su icono y pulsa la campana para solicitar permiso.
-Los avisos actuales se comprueban mientras Bibis está abierta. iOS puede
-suspender la aplicación al bloquear el teléfono. Para recibir avisos con
-la aplicación cerrada hace falta un servicio de envío push en segundo plano.
-
-1. **Registro**: Tab "Registrar" → añade tomas rápidas o manuales
-2. **Monitorización**: Dashboard muestra última toma, próxima toma y total del día
-3. **Reportes**: Tab "Reportes" → vista previa de reportes PDF
-4. **Ajustes**: Configurar nombre del bebé e intervalo por defecto
-
-## Mejoras futuras (TODO)
-
-- [ ] Autenticación de usuarios múltiples (padres/tíos)
-- [ ] Historial en la nube (no solo session storage)
-- [ ] Exportar reportes a PDF con logotipo personalizado
-- [ ] Configuración de alertas personalizadas
-- [ ] Modo oscuro completo
+Los pasos de Supabase y de cada móvil están en `PUBLICAR_LOGIN_Y_AVISOS.md`.
 
 ---
 

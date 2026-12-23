@@ -1,3 +1,19 @@
+self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+
+self.addEventListener('push', (event) => {
+  let message = {}
+  try { message = event.data.json() } catch { /* aviso sin contenido */ }
+  event.waitUntil(self.registration.showNotification(message.title || '¡Hora del bibi!', {
+    body: message.body || 'Ya toca la próxima toma.',
+    icon: 'icon-192.png',
+    tag: message.tag || 'bibis-next-feeding',
+    renotify: true,
+    silent: false,
+    requireInteraction: Boolean(message.alarm),
+  }))
+})
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   event.waitUntil((async () => {

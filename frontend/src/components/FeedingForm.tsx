@@ -1,13 +1,21 @@
 import { useState } from 'react'
 import { Clock } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { notifyFeedingSaved } from '../lib/reminders'
-import { DEFAULT_INTERVAL_MINUTES, MILK_LABELS, type MilkType } from '../types'
+import { DEFAULT_INTERVAL_MINUTES, MILK_LABELS, type MilkType, type Parent } from '../types'
+import { AlarmPicker } from './AlarmPicker'
 
 const QUICK_AMOUNTS = [30, 60, 90, 120, 150, 180]
-const MILK_TYPES = Object.entries(MILK_LABELS) as [MilkType, string][]
+const MILK_TYPES = (Object.entries(MILK_LABELS) as [MilkType, string][]).filter(([type]) => type !== 'Pecho')
 
-export const FeedingForm = ({ defaultInterval }: { defaultInterval?: number | null }) => {
+interface FeedingFormProps {
+  defaultInterval?: number | null
+  parents: Parent[]
+  /** Devuelve false si la toma se guardó pero no se pudieron poner las alarmas. */
+  onSaved: (alarmsFor: string[]) => Promise<boolean>
+}
+
+export const FeedingForm = ({ defaultInterval, parents, onSaved }: FeedingFormProps) => {
+  const [alarmsFor, setAlarmsFor] = useState<string[]>([])
   const initialInterval = String(defaultInterval || DEFAULT_INTERVAL_MINUTES)
   const [amount, setAmount] = useState('120')
   const [type, setType] = useState<MilkType>('Materna')
@@ -42,8 +50,11 @@ export const FeedingForm = ({ defaultInterval }: { defaultInterval?: number | nu
       setNotes('')
       setInterval(initialInterval)
       setWhen('')
-      setMessage({ ok: true, text: '¡Toma registrada con éxito! 🎉' })
-      notifyFeedingSaved()
+      setAlarmsFor([])
+      const alarmsOk = await onSaved(alarmsFor)
+      setMessage(alarmsOk
+        ? { ok: true, text: '¡Toma registrada con éxito! 🎉' }
+        : { ok: false, text: 'La toma se ha guardado, pero no la alarma. Ponla desde Inicio.' })
     } catch (error) {
       console.error('Error al guardar toma:', error)
       setMessage({ ok: false, text: 'No se pudo registrar la toma. Los datos siguen aquí: inténtalo de nuevo.' })
@@ -53,10 +64,6 @@ export const FeedingForm = ({ defaultInterval }: { defaultInterval?: number | nu
   }
 
   return (
-    <div className="p-4 max-w-md mx-auto">
-      <div className="card">
-        <h2 className="text-2xl font-bold mb-6 text-brand-text">Registrar biberón</h2>
-
         <form onSubmit={handleSubmit} className="space-y-8">
           <div className="space-y-3">
             <label htmlFor="amount" className="text-sm font-medium text-brand-muted">Cantidad (ml)</label>
@@ -138,6 +145,15 @@ export const FeedingForm = ({ defaultInterval }: { defaultInterval?: number | nu
           </div>
 
           <div className="space-y-3">
+            <p className="text-sm font-medium text-brand-muted">Alarma para la próxima toma (opcional)</p>
+            <AlarmPicker
+              parents={parents}
+              selected={alarmsFor}
+              onToggle={(id, on) => setAlarmsFor(list => on ? [...list, id] : list.filter(x => x !== id))}
+            />
+          </div>
+
+          <div className="space-y-3">
             <label htmlFor="notes" className="text-sm font-medium text-brand-muted">Notas</label>
             <textarea
               id="notes"
@@ -163,7 +179,5 @@ export const FeedingForm = ({ defaultInterval }: { defaultInterval?: number | nu
             {saving ? 'Guardando...' : 'Registrar'}
           </button>
         </form>
-      </div>
-    </div>
   )
 }
