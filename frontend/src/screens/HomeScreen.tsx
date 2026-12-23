@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Baby, Bell, CalendarDays, ChevronLeft, ChevronRight, Droplets, HeartPulse, Milk, Moon, Pill, Sun, Syringe, Thermometer,
+  Baby, Bean, Bell, CalendarDays, ChevronLeft, ChevronRight, Droplet, Droplets, HeartPulse, Milk, Moon, Pill, Sun, Syringe,
 } from 'lucide-react'
 import { AlarmPicker } from '../components/AlarmPicker'
 import { Timeline } from '../components/Timeline'
@@ -32,7 +32,7 @@ const NextFeeding = () => {
   return (
     <section className={`card ${due ? 'bg-red-50 border-red-200' : ''}`}>
       <p className="text-sm font-medium text-brand-muted">Próxima toma</p>
-      <p className="text-5xl font-bold text-brand-text">{formatTime(new Date(next.time))}</p>
+      <p className="text-6xl font-bold text-brand-text tabular-nums [font-family:var(--font-title)]">{formatTime(new Date(next.time))}</p>
       <p className={`mt-1 font-medium ${due ? 'text-red-700' : 'text-brand-muted'}`}>
         {due ? `Tocaba hace ${formatDuration((now - next.time) / 60000)}` : `En ${formatDuration((next.time - now) / 60000)}`}
       </p>
@@ -70,18 +70,18 @@ const QuickActions = () => {
     : quickAdd('events', { kind: 'sleep' }, 'Se ha dormido'))
 
   const actions = [
-    { label: 'Biberón', icon: Milk, onClick: openBottle },
-    { label: 'Pecho', icon: Baby, onClick: () => openForm({ entity: 'breast' }) },
-    { label: sleeping ? 'Se despierta' : 'Se duerme', icon: sleeping ? Sun : Moon, onClick: () => void sleep(), on: Boolean(sleeping) },
-    { label: 'Pis', icon: Droplets, onClick: () => void diaper('Pis')() },
-    { label: 'Caca', icon: Droplets, onClick: () => void diaper('Caca')() },
-    { label: 'Fiebre', icon: Thermometer, onClick: () => openForm({ entity: 'temperature' }) },
+    { label: 'Biberón', icon: Milk, tone: 'text-brand-accent', onClick: openBottle },
+    { label: 'Pecho', icon: Baby, tone: 'text-brand-accent', onClick: () => openForm({ entity: 'breast' }) },
+    { label: sleeping ? 'Se despierta' : 'Se duerme', icon: sleeping ? Sun : Moon, tone: 'text-indigo-500', onClick: () => void sleep(), on: Boolean(sleeping) },
+    { label: 'Pis', icon: Droplet, tone: 'text-sky-600', onClick: () => void diaper('Pis')() },
+    { label: 'Caca', icon: Bean, tone: 'text-amber-600', onClick: () => void diaper('Caca')() },
+    { label: 'Pis y caca', icon: Droplets, tone: 'text-green-600', onClick: () => void diaper('Pis y caca')() },
   ]
   return (
     <section aria-label="Apuntar rápido" className="grid grid-cols-3 gap-2">
-      {actions.map(({ label, icon: Icon, onClick, on }) => (
-        <button key={label} disabled={busy} onClick={onClick} className={`choice bg-white flex flex-col items-center gap-1 text-sm font-bold ${on ? 'selected' : ''}`}>
-          <Icon size={22} /> {label}
+      {actions.map(({ label, icon: Icon, tone, onClick, on }) => (
+        <button key={label} disabled={busy} onClick={onClick} className={`choice bg-brand-surface flex flex-col items-center gap-1 text-sm font-bold ${on ? 'selected' : ''}`}>
+          <Icon size={26} className={on ? '' : tone} /> {label}
         </button>
       ))}
     </section>
@@ -225,7 +225,7 @@ export const HomeScreen = ({ onOpenHealth }: { onOpenHealth: () => void }) => {
     { label: 'Tomas', value: String(shown.feedings.length) },
     { label: 'Pañales', value: String(shown.events.filter(e => e.kind === 'diaper').length) },
     { label: 'Sueño', value: formatDuration(shown.events.filter(e => e.kind === 'sleep')
-      .reduce((sum, e) => sum + minutesWithin(e.started_at, e.ended_at, start, addDays(start, 1), new Date(reminder.now)), 0)) },
+      .reduce((sum, e) => sum + minutesWithin(e.started_at, e.ended_at, start, addDays(start, 1), new Date(reminder.now)), 0)).replace(' h 00 min', ' h').replace(/( h \d\d) min/, '$1') },
   ]
 
   return (
@@ -235,10 +235,10 @@ export const HomeScreen = ({ onOpenHealth }: { onOpenHealth: () => void }) => {
           <h1 className="text-4xl font-bold text-brand-text">{babyName}</h1>
           {data.profile?.birth_date && <p className="text-brand-muted">{formatAge(data.profile.birth_date)}</p>}
         </div>
-        <button onClick={() => void push.enable()} title="Activar avisos" aria-label="Activar avisos"
-          className={`p-3 rounded-full ${push.status === 'on' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'}`}>
+        {push.status !== 'on' && <button onClick={() => void push.enable()} title="Activar avisos" aria-label="Activar avisos"
+          className="p-3 rounded-full bg-brand-soft text-brand-soft-text">
           <Bell size={20} />
-        </button>
+        </button>}
       </header>
       {(push.message || push.status === 'off') && (
         <p className="text-sm text-brand-muted" role="status">{push.message || 'Pulsa la campana para recibir avisos aunque Bibis esté cerrada.'}</p>

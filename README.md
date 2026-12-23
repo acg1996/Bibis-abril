@@ -50,6 +50,12 @@ Bibis-abril/
 └── supabase/functions/avisos/      # Envía los avisos
 ```
 
+## Ramas
+
+- `main`: lo publicado. Cada subida despliega la web.
+- `develop`: lo próximo que se publicará.
+- `feature/...` y `fix/...`: cada cambio, creado desde `develop`.
+
 ## Puesta en marcha
 
 Los pasos de Supabase y de cada móvil están en `PUBLICAR_LOGIN_Y_AVISOS.md`.

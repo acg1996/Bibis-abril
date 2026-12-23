@@ -97,7 +97,7 @@ export const CalendarScreen = () => {
       <section className="card">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold">{selected === today ? 'Hoy' : formatDay(selected)}</h2>
-          <button className="btn-small flex items-center gap-1" onClick={() => openForm({ entity: 'appointment', defaults: { starts_at: `${selected}T10:00` } })}>
+          <button className="btn-small btn-quiet flex items-center gap-1" onClick={() => openForm({ entity: 'appointment', defaults: { starts_at: `${selected}T10:00` } })}>
             <Plus size={16} /> Cita
           </button>
         </div>

@@ -53,7 +53,7 @@ export const AccountSettings = ({ name, email, push }: { name: string; email: st
   ]
 
   return (
-    <div className="p-4 max-w-md mx-auto space-y-5">
+    <div className="space-y-5">
       <section className="card space-y-4">
         <h2 className="text-xl font-bold text-brand-text flex items-center gap-2"><Bell size={20} /> Avisos</h2>
         <p className="text-sm text-brand-muted" role="status">{push.message || PUSH_TEXT[push.status]}</p>
