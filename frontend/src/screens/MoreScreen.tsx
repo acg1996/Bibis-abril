@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, FileText, IdCard, Pencil, Phone, Plus, Settings as Gear, ShoppingCart, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { AccountSettings } from '../components/AccountSettings'
-import { PdfButton } from '../components/PdfButton'
 import { Settings } from '../components/Settings'
 import { useBaby } from '../lib/baby'
 import { deleteRow, errorText, saveRow } from '../lib/db'
 import { usePhotoUrl } from '../lib/photos'
 import type { BabyEvent } from '../types'
 import { formatAge, formatDate, formatDay } from '../utils/dateHelpers'
-import { createReportFile, PERIOD_LABELS, type ReportPeriod } from '../utils/reportGenerator'
+import { ReportsPage } from './ReportsPage'
 
 const PAGES = [
   { id: 'shopping', label: 'Lista de la compra', icon: ShoppingCart },
@@ -134,28 +133,6 @@ const Profile = () => {
   )
 }
 
-const Reports = () => {
-  const { data, babyName, nameOf } = useBaby()
-  const [period, setPeriod] = useState<ReportPeriod>('total')
-  return (
-    <section className="card space-y-5">
-      <div className="flex gap-2">
-        {(Object.entries(PERIOD_LABELS) as [ReportPeriod, string][]).map(([value, label]) => (
-          <button key={value} aria-pressed={period === value} onClick={() => setPeriod(value)} className={`choice flex-1 ${period === value ? 'selected' : ''}`}>{label}</button>
-        ))}
-      </div>
-      <ul className="text-sm text-brand-muted space-y-1 list-disc list-inside">
-        <li>Resumen de tomas, pañales y sueño</li>
-        <li>Detalle día a día</li>
-        <li>Episodios de salud, vacunas y crecimiento</li>
-        <li>Historial completo con horas y notas</li>
-      </ul>
-      <PdfButton key={period} create={() => createReportFile({ period, data, babyName, nameOf })} />
-      <p className="text-sm text-brand-muted">El PDF de una enfermedad concreta está en Salud, dentro de cada episodio.</p>
-    </section>
-  )
-}
-
 export const MoreScreen = () => {
   const { data, user, push, refresh } = useBaby()
   const [page, setPage] = useState<PageId | null>(null)
@@ -183,7 +160,7 @@ export const MoreScreen = () => {
       {page === 'shopping' && <Shopping />}
       {page === 'milestones' && <Milestones />}
       {page === 'profile' && <Profile />}
-      {page === 'reports' && <Reports />}
+      {page === 'reports' && <ReportsPage />}
       {page === 'settings' && (
         <>
           <Settings settings={data.settings} onSaved={() => void refresh()} />

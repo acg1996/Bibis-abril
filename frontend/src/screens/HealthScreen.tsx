@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, HeartPulse, Pencil, Pill, Plus, Syringe } from 'lucide-react'
-import { GrowthChart } from '../components/GrowthChart'
+import { ChartView } from '../components/ChartView'
 import { PdfButton } from '../components/PdfButton'
 import { Timeline } from '../components/Timeline'
 import { isMedicationActive, useBaby } from '../lib/baby'
 import { toEntries } from '../lib/describe'
 import type { Illness } from '../types'
+import { lineChart } from '../utils/charts'
 import { dayKey, formatDay, formatWhen } from '../utils/dateHelpers'
 import { createIllnessFile } from '../utils/reportGenerator'
 
@@ -80,6 +81,7 @@ const Growth = () => {
   const growth = data.events.filter(e => e.kind === 'growth')
   const { unit, label } = MEASURES.find(m => m.id === measure)!
   const points = growth.flatMap(e => e[measure] === null ? [] : [{ at: e.started_at, value: e[measure] }]).reverse()
+  const chart = lineChart(label, unit, points)
   return (
     <section className="card">
       <SectionTitle title="Crecimiento" action="Medidas" onAdd={() => openForm({ entity: 'growth' })} />
@@ -88,7 +90,7 @@ const Growth = () => {
           <button key={m.id} aria-pressed={measure === m.id} onClick={() => setMeasure(m.id)} className={`choice flex-1 py-2 text-sm font-bold ${measure === m.id ? 'selected' : ''}`}>{m.label}</button>
         ))}
       </div>
-      {points.length > 0 ? <GrowthChart key={measure} points={points} unit={unit} label={label} /> : <p className="text-brand-muted text-center p-4">Sin datos de {label.toLowerCase()}.</p>}
+      {chart ? <ChartView key={measure} chart={chart} table={false} /> : <p className="text-brand-muted text-center p-4">Sin datos de {label.toLowerCase()}.</p>}
       {growth.length > 0 && (
         <details className="mt-3">
           <summary className="text-sm font-medium cursor-pointer mb-2">Ver todas las medidas</summary>
