@@ -8,7 +8,7 @@ Aplicación web para que los padres de **Abril** lleven juntos su día a día: t
 - **Inicio**: próxima toma, botones rápidos, medicinas y citas de hoy, y todo lo apuntado cada día
 - **Calendario**: citas médicas, vacunas, hitos, baños y días en que ha estado mala
 - **Salud**: enfermedades, medicinas, vacunas y crecimiento, con PDF para el pediatra
-- **Más**: lista de la compra, hitos con foto y una lista de ideas, ficha de emergencia, reportes PDF y ajustes
+- **Más**: lista de la compra, hitos con foto, lista de ideas y álbum en PDF, ficha de emergencia, reportes PDF y ajustes
 - Funciona sin conexión: lo apuntado se guarda en el móvil y se envía solo al volver la red
 - Copia de seguridad en un archivo, con fotos, y restauración de lo que falte
 - Percentiles de crecimiento de la OMS (niñas, de 0 a 24 meses), orientativos

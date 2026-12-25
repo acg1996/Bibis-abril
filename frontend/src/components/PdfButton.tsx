@@ -20,12 +20,14 @@ interface Props {
   /** Cómo se nombra el archivo en los mensajes. */
   what?: string
   done?: string
+  /** Para cuando no es la acción principal de la pantalla. */
+  secondary?: boolean
   /** El archivo ya está fuera de la app: descargado o compartido. */
   onSaved?: () => void
 }
 
 /** Genera un archivo (PDF o copia), lo descarga y, si el móvil lo permite, ofrece compartirlo. */
-export const PdfButton = ({ create, label = 'Descargar PDF', what = 'el PDF', done = 'PDF generado', onSaved }: Props) => {
+export const PdfButton = ({ create, label = 'Descargar PDF', what = 'el PDF', done = 'PDF generado', secondary, onSaved }: Props) => {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -62,7 +64,7 @@ export const PdfButton = ({ create, label = 'Descargar PDF', what = 'el PDF', do
 
   return (
     <div className="space-y-3">
-      <button onClick={() => void handleDownload()} disabled={loading} className="btn-primary w-full flex items-center justify-center gap-2">
+      <button onClick={() => void handleDownload()} disabled={loading} className={`${secondary ? 'btn-secondary' : 'btn-primary'} w-full flex items-center justify-center gap-2`}>
         <Download size={18} /> {loading ? 'Preparando...' : label}
       </button>
       {file && <p role="status" className="p-3 bg-green-100 text-green-800 rounded-lg text-sm break-words">{done}: {file.name}</p>}
