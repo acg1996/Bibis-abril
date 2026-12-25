@@ -11,6 +11,8 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/caveat": "^6.0.0",
+    "@fontsource-variable/nunito": "^6.0.0",
     "@supabase/supabase-js": "^2.121.0",
     "@tailwindcss/postcss": "^4.3.5",
     "autoprefixer": "^10.7.1",
