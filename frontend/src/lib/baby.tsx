@@ -25,7 +25,7 @@ export interface BabyData {
 }
 
 async function queryBabyData(): Promise<BabyData> {
-  const [settings, profile, illnesses, medications, appointments, vaccines, shopping, events, sleeping] = await Promise.all([
+  const [settings, profile, illnesses, medications, appointments, vaccines, shopping, events, milestones, sleeping] = await Promise.all([
     supabase.from('settings').select('*').order('id').limit(1).maybeSingle(),
     supabase.from('baby_profile').select('*').maybeSingle(),
     supabase.from('illnesses').select('*').order('started_on', { ascending: false }),
@@ -33,7 +33,9 @@ async function queryBabyData(): Promise<BabyData> {
     supabase.from('appointments').select('*').order('starts_at'),
     supabase.from('vaccines').select('*').order('due_on'),
     supabase.from('shopping_items').select('*').order('created_at'),
-    supabase.from('events').select('*').not('kind', 'in', '(diaper,sleep)').order('started_at', { ascending: false }).limit(1000),
+    supabase.from('events').select('*').not('kind', 'in', '(diaper,sleep,milestone)').order('started_at', { ascending: false }).limit(1000),
+    // Aparte, para que los primeros no se queden fuera del límite con los años.
+    supabase.from('events').select('*').eq('kind', 'milestone').order('started_at', { ascending: false }).limit(1000),
     supabase.from('events').select('*').eq('kind', 'sleep').is('ended_at', null).maybeSingle(),
   ])
   const failed = [settings, profile, illnesses, medications, appointments, vaccines, shopping, events, sleeping].find(r => r.error)
@@ -46,7 +48,7 @@ async function queryBabyData(): Promise<BabyData> {
     appointments: appointments.data ?? [],
     vaccines: vaccines.data ?? [],
     shopping: shopping.data ?? [],
-    events: events.data ?? [],
+    events: [...events.data ?? [], ...milestones.data ?? []],
     sleeping: sleeping.data,
   }
 }

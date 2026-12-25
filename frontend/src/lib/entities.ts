@@ -1,7 +1,8 @@
 import type { BabyContextValue } from './baby'
 import type { Row, Table } from './db'
+import { isUpcoming, milestoneTime, pendingMilestones } from './milestones'
 
-export type EntityId = 'feeding' | 'breast' | 'vitamin' | 'diaper' | 'sleep' | 'medicine' | 'temperature' | 'symptom'
+export type EntityId = 'feeding' | 'breast' | 'vitamin' | 'diaper' | 'sleep' | 'bath' | 'medicine' | 'temperature' | 'symptom'
   | 'growth' | 'milestone' | 'illness' | 'medication' | 'appointment' | 'vaccine' | 'profile'
 
 export interface Field {
@@ -12,6 +13,8 @@ export interface Field {
   min?: number
   max?: number
   options?: { value: string; label: string }[]
+  /** Textos ya preparados, por grupos. `at` es la fecha que les corresponde. */
+  suggestions?: { label: string; options: { value: string; at: string }[] }[]
   hint?: string
   placeholder?: string
   /** Valor inicial al crear: "now" es la fecha u hora actual. */
@@ -74,6 +77,7 @@ export function getEntity(id: EntityId, { data, parents, openIllness }: EntityCo
       table: 'events', title: 'Sueño', fixed: { kind: 'sleep' }, range: ['started_at', 'ended_at'],
       fields: [at('started_at', 'Se duerme'), until('Se despierta'), notes],
     }
+    case 'bath': return { table: 'events', title: 'Baño', fixed: { kind: 'bath' }, fields: [at('started_at', 'Cuándo'), notes] }
     case 'medicine': return {
       table: 'events', title: 'Dosis de medicina', fixed: { kind: 'medicine' },
       fields: [
@@ -101,7 +105,10 @@ export function getEntity(id: EntityId, { data, parents, openIllness }: EntityCo
     case 'milestone': return {
       table: 'events', title: 'Hito', fixed: { kind: 'milestone' },
       fields: [
-        { name: 'detail', label: 'Qué ha pasado', type: 'text', required: true, placeholder: 'Ej: primera sonrisa' },
+        { name: 'detail', label: 'Qué ha pasado', type: 'text', required: true, placeholder: 'Ej: primera sonrisa',
+          suggestions: pendingMilestones(data.events, data.profile?.birth_date).map(({ label, ideas }) => ({
+            label, options: ideas.filter(idea => !isUpcoming(idea)).map(idea => ({ value: idea.name, at: milestoneTime(idea) })),
+          })).filter(group => group.options.length > 0) },
         at('started_at', 'Cuándo'), { name: 'photo_path', label: 'Foto', type: 'photo' }, notes,
       ],
     }

@@ -42,6 +42,7 @@ export function buildTables(report: Report, data: BabyData, nameOf: ReportSource
   const bottleMl = mlOf(feedings)
   const breast = feedings.filter(f => f.milk_type === 'Pecho')
   const withNursing = breast.length > 0
+  const withBaths = days.some(d => d.baths > 0)
   const tables: Table[] = []
   const add = (table: Table) => { if (table.body.length > 0) tables.push(table) }
 
@@ -86,12 +87,13 @@ export function buildTables(report: Report, data: BabyData, nameOf: ReportSource
   })
   add({
     title: 'Día a día',
-    head: ['Fecha', 'Tomas', 'Biberón', ...(withNursing ? ['Pecho'] : []), 'Pañales', 'Con caca', 'Sueño', 'Vitamina D'],
-    body: days.filter(d => d.feedings.length + d.diapers + d.sleep + d.vitamins.length > 0).map(d => [
+    head: ['Fecha', 'Tomas', 'Biberón', ...(withNursing ? ['Pecho'] : []), 'Pañales', 'Con caca', 'Sueño', 'Vitamina D', ...(withBaths ? ['Baño'] : [])],
+    body: days.filter(d => d.feedings.length + d.diapers + d.sleep + d.vitamins.length + d.baths > 0).map(d => [
       formatDay(d.key), String(d.feedings.length || '-'), d.ml > 0 ? `${d.ml} ml` : '-',
       ...(withNursing ? [d.nursing > 0 ? formatDuration(d.nursing) : '-'] : []),
       String(d.diapers || '-'), String(d.poop + d.both || '-'), d.sleep > 0 ? formatDuration(d.sleep) : '-',
       d.vitamins.map(v => formatTime(v.created_at)).join(', ') || '-',
+      ...(withBaths ? [d.baths > 0 ? 'Sí' : '-'] : []),
     ]),
   })
   if (history) {
