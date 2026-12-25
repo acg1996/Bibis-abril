@@ -22,7 +22,7 @@ export interface VitaminDLog {
   saved_at?: string | null
 }
 
-export type EventKind = 'diaper' | 'sleep' | 'medicine' | 'temperature' | 'symptom' | 'growth' | 'milestone'
+export type EventKind = 'diaper' | 'sleep' | 'bath' | 'medicine' | 'temperature' | 'symptom' | 'growth' | 'milestone'
 
 export interface BabyEvent {
   id: string

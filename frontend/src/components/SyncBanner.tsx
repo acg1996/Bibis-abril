@@ -8,7 +8,7 @@ const NAMES: Record<Change['table'], string> = {
   appointments: 'una cita', vaccines: 'una vacuna', shopping_items: 'algo de la compra', baby_profile: 'la ficha',
 }
 const KINDS: Record<string, string> = {
-  diaper: 'un pañal', sleep: 'un sueño', medicine: 'una dosis', temperature: 'una temperatura', symptom: 'un síntoma', growth: 'unas medidas', milestone: 'un hito',
+  diaper: 'un pañal', sleep: 'un sueño', bath: 'un baño', medicine: 'una dosis', temperature: 'una temperatura', symptom: 'un síntoma', growth: 'unas medidas', milestone: 'un hito',
 }
 const ACTIONS: Record<Change['op'], string> = { insert: 'Añadir', update: 'Cambiar', delete: 'Borrar' }
 

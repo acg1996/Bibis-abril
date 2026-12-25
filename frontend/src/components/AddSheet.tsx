@@ -1,5 +1,5 @@
 import {
-  Baby, CalendarPlus, Droplets, HeartPulse, Milk, Moon, Pill, Ruler, Star, Sun, Syringe, Thermometer, type LucideIcon,
+  Baby, Bath, CalendarPlus, Droplets, HeartPulse, Milk, Moon, Pill, Ruler, Star, Sun, Syringe, Thermometer, type LucideIcon,
 } from 'lucide-react'
 import { useBaby } from '../lib/baby'
 import type { EntityId } from '../lib/entities'
@@ -10,6 +10,7 @@ const ITEMS: { entity: EntityId; label: string; icon: LucideIcon }[] = [
   { entity: 'breast', label: 'Pecho', icon: Baby },
   { entity: 'diaper', label: 'Pañal', icon: Droplets },
   { entity: 'sleep', label: 'Sueño', icon: Moon },
+  { entity: 'bath', label: 'Baño', icon: Bath },
   { entity: 'vitamin', label: 'Vitamina D', icon: Sun },
   { entity: 'medicine', label: 'Medicina', icon: Pill },
   { entity: 'temperature', label: 'Temperatura', icon: Thermometer },

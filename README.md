@@ -1,14 +1,14 @@
 # Bibis - Registro de Tomas para Abril
 
 ## Descripción
-Aplicación web para que los padres de **Abril** lleven juntos su día a día: tomas, sueño, pañales, salud y citas.
+Aplicación web para que los padres de **Abril** lleven juntos su día a día: tomas, sueño, pañales, baños, salud y citas.
 
 ## Características
 
 - **Inicio**: próxima toma, botones rápidos, medicinas y citas de hoy, y todo lo apuntado cada día
-- **Calendario**: citas médicas, vacunas, hitos y días en que ha estado mala
+- **Calendario**: citas médicas, vacunas, hitos, baños y días en que ha estado mala
 - **Salud**: enfermedades, medicinas, vacunas y crecimiento, con PDF para el pediatra
-- **Más**: lista de la compra, hitos con foto, ficha de emergencia, reportes PDF y ajustes
+- **Más**: lista de la compra, hitos con foto y una lista de ideas, ficha de emergencia, reportes PDF y ajustes
 - Funciona sin conexión: lo apuntado se guarda en el móvil y se envía solo al volver la red
 - Copia de seguridad en un archivo, con fotos, y restauración de lo que falte
 - Percentiles de crecimiento de la OMS (niñas, de 0 a 24 meses), orientativos
@@ -61,7 +61,7 @@ Bibis-abril/
 
 ## Puesta en marcha
 
-Los pasos de Supabase y de cada móvil están en `PUBLICAR_LOGIN_Y_AVISOS.md`. Después se ejecuta `migrations/copias_y_registro.sql`.
+Los pasos de Supabase y de cada móvil están en `PUBLICAR_LOGIN_Y_AVISOS.md`. Después se ejecutan `migrations/copias_y_registro.sql` y `migrations/banos.sql`.
 
 ---
 

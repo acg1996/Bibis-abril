@@ -32,6 +32,7 @@ export function describeEvent(e: BabyEvent, medications: Medication[]): { title:
   switch (e.kind) {
     case 'diaper': return { title: 'Pañal', detail: e.detail ?? '' }
     case 'sleep': return { title: 'Sueño', detail: duration(e.started_at, e.ended_at) }
+    case 'bath': return { title: 'Baño', detail: '' }
     case 'medicine': return { title: medications.find(m => m.id === e.medication_id)?.name ?? 'Medicina', detail: e.detail ?? '' }
     case 'temperature': return { title: `${decimal(e.temperature ?? 0)} °C`, detail: 'Temperatura' }
     case 'symptom': return { title: e.detail ?? 'Síntoma', detail: 'Síntoma' }

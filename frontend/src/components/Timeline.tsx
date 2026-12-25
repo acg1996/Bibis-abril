@@ -1,5 +1,5 @@
 import {
-  Baby, Droplets, HeartPulse, Milk, Moon, Pill, Ruler, Star, Sun, Thermometer, type LucideIcon,
+  Baby, Bath, Droplets, HeartPulse, Milk, Moon, Pill, Ruler, Star, Sun, Thermometer, type LucideIcon,
 } from 'lucide-react'
 import { useBaby } from '../lib/baby'
 import type { Entry } from '../lib/describe'
@@ -13,6 +13,7 @@ const ICONS: Partial<Record<EntityId, [LucideIcon, string]>> = {
   vitamin: [Sun, 'text-green-600'],
   diaper: [Droplets, 'text-sky-600'],
   sleep: [Moon, 'text-indigo-500'],
+  bath: [Bath, 'text-teal-600'],
   medicine: [Pill, 'text-green-600'],
   temperature: [Thermometer, 'text-red-600'],
   symptom: [HeartPulse, 'text-red-600'],

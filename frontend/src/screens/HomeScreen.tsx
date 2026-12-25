@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
-  Archive, Baby, Bean, Bell, CalendarDays, ChevronLeft, ChevronRight, Droplet, Droplets, HeartPulse, Milk, Moon, Pill, Sun, Syringe,
+  Archive, Baby, Bath, Bean, Bell, CalendarDays, ChevronLeft, ChevronRight, Droplet, Droplets, HeartPulse, Milk, Moon, Pill, Star, Sun, Syringe,
 } from 'lucide-react'
 import { AlarmPicker } from '../components/AlarmPicker'
 import { Timeline } from '../components/Timeline'
 import { isMedicationActive, useBaby } from '../lib/baby'
 import { fetchDay, peekDay, type DayRecords } from '../lib/db'
 import { describeFeeding, toEntries } from '../lib/describe'
+import { milestoneTime, pendingMilestones } from '../lib/milestones'
 import type { Medication } from '../types'
 import {
   addDays, dayKey, formatAge, formatDate, formatDay, formatDuration, formatTime, formatWhen, isToday, minutesBetween, minutesWithin, startOfDay,
@@ -121,6 +122,33 @@ const MedicineRow = ({ medication }: { medication: Medication }) => {
   )
 }
 
+const BathRow = () => {
+  const { data, quickAdd, nameOf } = useBaby()
+  const [busy, setBusy] = useState(false)
+  const last = data.events.find(e => e.kind === 'bath')
+  const days = last && Math.round((startOfDay().getTime() - startOfDay(last.started_at).getTime()) / 86400000)
+  const add = async () => {
+    if (busy) return
+    setBusy(true)
+    await quickAdd('events', { kind: 'bath' }, 'Baño apuntado')
+    setBusy(false)
+  }
+  return (
+    <li className="row">
+      <Bath size={20} className="text-teal-600 shrink-0" />
+      <span className="flex-1">
+        <span className="block font-bold">Baño</span>
+        <span className={`block text-sm ${days === 0 ? 'text-green-700' : 'text-brand-muted'}`}>
+          {!last ? 'Aún no hay ninguno apuntado'
+            : days === 0 ? `Bañada a las ${[formatTime(last.started_at), nameOf(last.logged_by)].filter(Boolean).join(' · ')}`
+            : `El último, ${days === 1 ? 'ayer' : `hace ${days} días`}`}
+        </span>
+      </span>
+      {days !== 0 && <button className="btn-small" disabled={busy} onClick={() => void add()} aria-label="Apuntar baño">Apuntar</button>}
+    </li>
+  )
+}
+
 const BACKUP_DAYS = 30
 
 const Today = ({ vitamin, onOpenSettings }: { vitamin: { at: string; by: string | null } | null; onOpenSettings: () => void }) => {
@@ -133,6 +161,8 @@ const Today = ({ vitamin, onOpenSettings }: { vitamin: { at: string; by: string 
 
   const lastBackup = data.settings?.last_backup_at // sin definir = la base de datos aún no lo guarda
   const backupDue = lastBackup !== undefined && (!lastBackup || new Date(lastBackup) < addDays(new Date(), -BACKUP_DAYS))
+
+  const special = pendingMilestones(data.events, data.profile?.birth_date).flatMap(group => group.ideas).filter(idea => idea.day === dayKey())
 
   const giveVitamin = async () => {
     if (busy) return
@@ -151,6 +181,18 @@ const Today = ({ vitamin, onOpenSettings }: { vitamin: { at: string; by: string 
     <section className="card">
       <h2 className="text-lg font-bold mb-3">Para hoy</h2>
       <ul className="space-y-2">
+        {special.map(idea => (
+          <li key={idea.name}>
+            <button className="row" onClick={() => openForm({ entity: 'milestone', defaults: { detail: idea.name, started_at: milestoneTime(idea) } })}>
+              <Star size={20} className="text-amber-600 shrink-0" />
+              <span className="flex-1">
+                <span className="block font-bold">{idea.name}</span>
+                <span className="block text-sm text-brand-muted">¡Es hoy! Guárdalo con una foto</span>
+              </span>
+              <ChevronRight size={20} />
+            </button>
+          </li>
+        ))}
         <li className="row">
           <Sun size={20} className="text-green-600 shrink-0" />
           <span className="flex-1">
@@ -161,6 +203,7 @@ const Today = ({ vitamin, onOpenSettings }: { vitamin: { at: string; by: string 
           </span>
           {!vitamin && <button className="btn-small" disabled={busy} onClick={() => void giveVitamin()} aria-label="Dar vitamina D">Dar</button>}
         </li>
+        <BathRow />
         {data.medications.filter(isMedicationActive).map(m => <MedicineRow key={m.id} medication={m} />)}
         {appointments.map(a => (
           <li key={a.id}>
