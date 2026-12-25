@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, FileText, IdCard, Pencil, Phone, Plus, Settings as Gear, ShoppingCart, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { AccountSettings } from '../components/AccountSettings'
+import { AppearanceSettings } from '../components/AppearanceSettings'
 import { BackupSettings } from '../components/BackupSettings'
 import { PdfButton } from '../components/PdfButton'
 import { Settings } from '../components/Settings'
@@ -195,6 +196,7 @@ export const MoreScreen = ({ initialPage }: { initialPage: PageId | null }) => {
       {page === 'settings' && (
         <>
           <Settings settings={data.settings} onSaved={() => void refresh()} />
+          <AppearanceSettings />
           <BackupSettings />
           <AccountSettings name={user.name} email={user.email} push={push} />
         </>

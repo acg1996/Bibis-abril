@@ -23,7 +23,7 @@
 
 /* Colores de las gráficas en pantalla; el PDF usa siempre los claros. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --chart-clay: #BE6444;
   --chart-blue: #2a78d6;
   --chart-green: #1baf7a;
@@ -34,44 +34,152 @@
   --chart-sleep: #C9C3EE;
 }
 
-/* Sigue el modo oscuro del móvil. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-brand-primary: #191614;
-    --color-brand-secondary: #3A3430;
-    --color-brand-surface: #26221F;
-    --color-brand-accent: #F0A78D;
-    --color-brand-soft: #47302A;
-    --color-brand-soft-text: #F6BFAB;
-    --color-brand-text: #F1ECE4;
-    --color-brand-muted: #B5ADA3;
+/* Paletas de "Colores y aspecto". Todas cumplen un contraste de 4,5 en los textos. */
+[data-palette='terracota'] {
+  --color-brand-primary: #FDFCF0;
+  --color-brand-secondary: #F5F2E8;
+  --color-brand-accent: #B5573A;
+  --color-brand-fill: #B5573A;
+  --color-brand-soft: #FBEAE2;
+  --color-brand-soft-text: #9E4529;
+}
 
-    --color-red-50: #3F2323;
-    --color-red-100: #4F2A2A;
-    --color-red-200: #6E3A3A;
-    --color-red-600: #F87171;
-    --color-red-700: #FCA5A5;
-    --color-green-100: #1E3A2A;
-    --color-green-600: #4ADE80;
-    --color-green-700: #86EFAC;
-    --color-green-800: #BBF7D0;
-    --color-gray-100: #3A3430;
-    --color-gray-500: #B5ADA3;
-    --color-sky-600: #56B6EE;
-    --color-teal-600: #2DD4BF;
-    --color-indigo-500: #A5A6FA;
-    --color-indigo-600: #A5A6FA;
-    --color-amber-600: #F5B942;
+[data-mode='dark'][data-palette='terracota'],
+[data-mode='dark'] [data-palette='terracota'] {
+  --color-brand-primary: #191614;
+  --color-brand-secondary: #3A3430;
+  --color-brand-surface: #26221F;
+  --color-brand-accent: #F0A78D;
+  --color-brand-soft: #47302A;
+  --color-brand-soft-text: #F6BFAB;
+}
 
-    --chart-clay: #D4775A;
-    --chart-blue: #3987e5;
-    --chart-green: #199e70;
-    --chart-violet: #9085e9;
-    --chart-amber: #c98500;
-    --chart-grid: #3A3430;
-    --chart-curve: #7D736A;
-    --chart-sleep: #4A4372;
-  }
+[data-palette='salvia'] {
+  --color-brand-primary: #F6F9F3;
+  --color-brand-secondary: #E5EDE0;
+  --color-brand-accent: #3F7352;
+  --color-brand-fill: #3F7352;
+  --color-brand-soft: #E1EFE4;
+  --color-brand-soft-text: #2F5E41;
+}
+
+[data-mode='dark'][data-palette='salvia'],
+[data-mode='dark'] [data-palette='salvia'] {
+  --color-brand-primary: #141815;
+  --color-brand-secondary: #2F3831;
+  --color-brand-surface: #1F2521;
+  --color-brand-accent: #9CD3AE;
+  --color-brand-soft: #2A4233;
+  --color-brand-soft-text: #B9E4C6;
+}
+
+[data-palette='cielo'] {
+  --color-brand-primary: #F4F8FC;
+  --color-brand-secondary: #E1EBF4;
+  --color-brand-accent: #2F6C9E;
+  --color-brand-fill: #2F6C9E;
+  --color-brand-soft: #DFECF7;
+  --color-brand-soft-text: #24577F;
+}
+
+[data-mode='dark'][data-palette='cielo'],
+[data-mode='dark'] [data-palette='cielo'] {
+  --color-brand-primary: #13171B;
+  --color-brand-secondary: #2D363E;
+  --color-brand-surface: #1E242A;
+  --color-brand-accent: #94C8EE;
+  --color-brand-soft: #25405A;
+  --color-brand-soft-text: #B8DCF6;
+}
+
+[data-palette='lavanda'] {
+  --color-brand-primary: #F9F7FD;
+  --color-brand-secondary: #EAE4F5;
+  --color-brand-accent: #7456A8;
+  --color-brand-fill: #7456A8;
+  --color-brand-soft: #ECE4F8;
+  --color-brand-soft-text: #5D428D;
+}
+
+[data-mode='dark'][data-palette='lavanda'],
+[data-mode='dark'] [data-palette='lavanda'] {
+  --color-brand-primary: #17151B;
+  --color-brand-secondary: #37323F;
+  --color-brand-surface: #24212A;
+  --color-brand-accent: #C9B2F0;
+  --color-brand-soft: #3D3154;
+  --color-brand-soft-text: #DAC9F7;
+}
+
+[data-palette='rosa'] {
+  --color-brand-primary: #FEF7F8;
+  --color-brand-secondary: #F6E4E9;
+  --color-brand-accent: #B0486B;
+  --color-brand-fill: #B0486B;
+  --color-brand-soft: #FBE3EA;
+  --color-brand-soft-text: #933755;
+}
+
+[data-mode='dark'][data-palette='rosa'],
+[data-mode='dark'] [data-palette='rosa'] {
+  --color-brand-primary: #1A1416;
+  --color-brand-secondary: #3D3034;
+  --color-brand-surface: #282022;
+  --color-brand-accent: #F2A5BD;
+  --color-brand-soft: #4C2C37;
+  --color-brand-soft-text: #F7C3D2;
+}
+
+[data-palette='grafito'] {
+  --color-brand-primary: #F7F7F6;
+  --color-brand-secondary: #E8E8E6;
+  --color-brand-accent: #4A5560;
+  --color-brand-fill: #4A5560;
+  --color-brand-soft: #E6E9EC;
+  --color-brand-soft-text: #3A444D;
+}
+
+[data-mode='dark'][data-palette='grafito'],
+[data-mode='dark'] [data-palette='grafito'] {
+  --color-brand-primary: #141516;
+  --color-brand-secondary: #333537;
+  --color-brand-surface: #202224;
+  --color-brand-accent: #B7C4D0;
+  --color-brand-soft: #343C44;
+  --color-brand-soft-text: #CED8E1;
+}
+
+/* El modo lo pone lib/appearance.ts: el del móvil o el elegido en Ajustes. */
+:root[data-mode='dark'] {
+  color-scheme: dark;
+  --color-brand-text: #F1ECE4;
+  --color-brand-muted: #B5ADA3;
+
+  --color-red-50: #3F2323;
+  --color-red-100: #4F2A2A;
+  --color-red-200: #6E3A3A;
+  --color-red-600: #F87171;
+  --color-red-700: #FCA5A5;
+  --color-green-100: #1E3A2A;
+  --color-green-600: #4ADE80;
+  --color-green-700: #86EFAC;
+  --color-green-800: #BBF7D0;
+  --color-gray-100: #3A3430;
+  --color-gray-500: #B5ADA3;
+  --color-sky-600: #56B6EE;
+  --color-teal-600: #2DD4BF;
+  --color-indigo-500: #A5A6FA;
+  --color-indigo-600: #A5A6FA;
+  --color-amber-600: #F5B942;
+
+  --chart-clay: #D4775A;
+  --chart-blue: #3987e5;
+  --chart-green: #199e70;
+  --chart-violet: #9085e9;
+  --chart-amber: #c98500;
+  --chart-grid: #3A3430;
+  --chart-curve: #7D736A;
+  --chart-sleep: #4A4372;
 }
 
 @layer base {
@@ -285,6 +393,38 @@ button:disabled {
 .row-alert {
   background: var(--color-red-50);
   border-color: var(--color-red-200);
+}
+
+/* Editar Inicio: el asa manda sobre el desplazamiento de la página. */
+.drag-handle {
+  @apply flex items-center justify-center size-11 shrink-0 rounded-[12px] text-brand-muted;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.edit-button {
+  @apply flex items-center justify-center size-11 shrink-0 rounded-[12px];
+}
+
+.edit-tile {
+  @apply bg-brand-secondary rounded-[16px] p-1;
+}
+
+[data-dragging] {
+  position: relative;
+  z-index: 10;
+  opacity: 0.92;
+  box-shadow: 0 0 0 2px var(--color-brand-accent), 0 12px 30px rgb(0 0 0 / 0.25);
+}
+
+/* Muestra real del widget, recortada para que se pueda mover con comodidad. */
+.edit-preview {
+  max-height: 8.5rem;
+  overflow: hidden;
+  border-radius: 14px;
 }
 
 .row-menu {

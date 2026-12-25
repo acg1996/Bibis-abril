@@ -5,7 +5,7 @@ Aplicación web para que los padres de **Abril** lleven juntos su día a día: t
 
 ## Características
 
-- **Inicio**: próxima toma, botones rápidos, medicinas y citas de hoy, y todo lo apuntado cada día
+- **Inicio**: próxima toma, botones rápidos, medicinas y citas de hoy, y todo lo apuntado cada día. Se puede personalizar: mover, quitar y añadir widgets, y elegir los botones rápidos (se guarda en cada móvil, igual que los colores y el modo claro u oscuro de Más > Ajustes)
 - **Calendario**: citas médicas, vacunas, hitos, baños y días en que ha estado mala
 - **Salud**: enfermedades, medicinas, vacunas y crecimiento, con PDF para el pediatra
 - **Más**: lista de la compra, hitos con foto, lista de ideas y álbum en PDF, ficha de emergencia, reportes PDF y ajustes
