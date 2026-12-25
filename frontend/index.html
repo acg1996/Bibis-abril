@@ -8,8 +8,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FDFCF0" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#191614" />
+    <meta name="theme-color" content="#FDFCF0" />
+    <script>
+      // Antes de pintar, para que no parpadee. Lo mantiene al día src/lib/appearance.ts.
+      (function () {
+        var saved = {}
+        try { saved = JSON.parse(localStorage.getItem('bibis-aspecto')) || {} } catch (e) { /* sin guardar */ }
+        var dark = saved.mode === 'dark' || (saved.mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.mode = dark ? 'dark' : 'light'
+        document.documentElement.dataset.palette = saved.palette || 'terracota'
+      })()
+    </script>
     <title>Bibis Abril</title>
   </head>
   <body>

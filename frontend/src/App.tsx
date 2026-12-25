@@ -76,7 +76,7 @@ function Main({ user, parents }: { user: Parent & { email: string }; parents: Pa
     <BabyProvider user={user} parents={parents} reminder={reminder} push={push} openForm={setForm} openBottle={() => setBottle(true)}>
       <main className="min-h-screen pt-[calc(0.5rem+env(safe-area-inset-top))] pb-32">
         <Suspense fallback={<p className="p-10 text-center">Cargando...</p>}>
-          {tab === 'home' && <HomeScreen key={visit} onOpenHealth={() => open('health')} onOpenSettings={() => open('more', 'settings')} />}
+          {tab === 'home' && <HomeScreen key={visit} onOpenHealth={() => open('health')} onOpenPage={page => open('more', page)} />}
           {tab === 'calendar' && <CalendarScreen key={visit} />}
           {tab === 'health' && <HealthScreen key={visit} />}
           {tab === 'more' && <MoreScreen key={visit} initialPage={page} />}
