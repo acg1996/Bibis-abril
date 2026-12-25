@@ -15,8 +15,11 @@ const GAP = 13
 const PAPER = '#FDFBF3'
 const TEXT = '#3F3B38'
 const MUTED = '#7A736B'
-const CLAY = '#B5573A'
-const PASTELS = ['#F6D9CC', '#DCE6D3', '#F7E6B9', '#D6E4EC']
+// Sin rojo con verde ni estrellas: el álbum no debe parecer de ninguna fiesta.
+const ACCENT = '#47747F'
+const HEART = '#E39A86'
+const LEAF = '#A9BFC6'
+const PASTELS = ['#F8DDD0', '#D5E5EA', '#F8E8BF', '#E3DCEE']
 const HAND = '"Caveat Bibis", cursive'
 const BODY = '"Nunito Bibis", system-ui, sans-serif'
 
@@ -26,11 +29,15 @@ const FRAME = 4
 const FRAME_BOTTOM = 11
 const COLUMN = 12
 
+const FESTIVE = /navidad|nochebuena|nochevieja|a[ñn]o nuevo|reyes|pap[aá] noel|halloween|carnaval/i
+
 type Ctx = CanvasRenderingContext2D
 
 interface Block { lines: string[]; font: string; color: string; step: number; before?: number }
 
 interface Item {
+  /** De una fiesta concreta: su foto no se usa en la portada. */
+  festive: boolean
   photo: { blob: Blob; w: number; h: number } | null
   blocks: Block[]
   textHeight: number
@@ -87,7 +94,7 @@ async function measure(ctx: Ctx, event: BabyEvent, blob: Blob | null, birth?: st
   const at = new Date(event.started_at)
   const title = `700 ${photo ? 13 : 11}px ${HAND}`
   const blocks = (size: number): Block[] => [
-    { lines: wrap(ctx, longDate(at), `700 3.7px ${BODY}`, width), font: `700 3.7px ${BODY}`, color: CLAY, step: 5.5 },
+    { lines: wrap(ctx, longDate(at), `700 3.7px ${BODY}`, width), font: `700 3.7px ${BODY}`, color: ACCENT, step: 5.5 },
     { lines: wrap(ctx, event.detail ?? 'Hito', title, width), font: title, color: TEXT, step: photo ? 11.5 : 10, before: 2 },
     ...[ageText(birth, at)].filter(Boolean).map(age => ({ lines: [age], font: `600 4px ${BODY}`, color: MUTED, step: 6.5, before: 1 })),
     ...(event.notes?.trim() ? [{ lines: wrap(ctx, event.notes, `400 ${size}px ${BODY}`, width), font: `400 ${size}px ${BODY}`, color: TEXT, step: size * 1.45, before: 2.5 }] : []),
@@ -97,7 +104,7 @@ async function measure(ctx: Ctx, event: BabyEvent, blob: Blob | null, birth?: st
   while (heightOf(blocks(size)) > BOTTOM - TOP && size > 1.5) size *= 0.92
   const list = blocks(size)
   const textHeight = heightOf(list)
-  return { photo, blocks: list, textHeight, height: Math.max(textHeight, photo ? photo.h + FRAME + FRAME_BOTTOM : 24) }
+  return { festive: FESTIVE.test(event.detail ?? ''), photo, blocks: list, textHeight, height: Math.max(textHeight, photo ? photo.h + FRAME + FRAME_BOTTOM : 24) }
 }
 
 /** Mancha redondeada de color suave. */
@@ -142,21 +149,16 @@ function sprig(ctx: Ctx, x: number, y: number, size: number, turn: number, color
   ctx.restore()
 }
 
-function star(ctx: Ctx, x: number, y: number, r: number, color: string, turn = 0) {
+function heart(ctx: Ctx, x: number, y: number, r: number, color: string, turn = 0) {
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(turn)
+  ctx.fillStyle = color
   ctx.beginPath()
-  for (let i = 0; i < 10; i++) {
-    const [angle, radius] = [i * Math.PI / 5 - Math.PI / 2, i % 2 ? r * 0.5 : r]
-    ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius)
-  }
-  ctx.closePath()
-  ctx.fillStyle = ctx.strokeStyle = color
-  ctx.lineJoin = 'round'
-  ctx.lineWidth = r * 0.35
+  ctx.moveTo(0, r)
+  ctx.bezierCurveTo(-r * 1.7, -r * 0.1, -r * 0.9, -r * 1.3, 0, -r * 0.45)
+  ctx.bezierCurveTo(r * 0.9, -r * 1.3, r * 1.7, -r * 0.1, 0, r)
   ctx.fill()
-  ctx.stroke()
   ctx.restore()
 }
 
@@ -205,7 +207,7 @@ async function drawItem(ctx: Ctx, item: Item, top: number, index: number, photoL
     await drawPhoto(ctx, item.photo, photoLeft ? MARGIN + slot - Math.max(half, slot / 2 - 6) : W - MARGIN - slot + Math.max(half, slot / 2 - 6), middle, index)
   } else {
     blob(ctx, MARGIN + 14, middle, 11, PASTELS[index % PASTELS.length], index)
-    star(ctx, MARGIN + 14, middle, 4.5, CLAY, 0.15)
+    heart(ctx, MARGIN + 14, middle, 4.8, HEART, 0.12)
   }
   ctx.textAlign = 'left'
   let y = middle - item.textHeight / 2
@@ -226,9 +228,9 @@ async function drawCover(ctx: Ctx, name: string, birth: string | null | undefine
   blob(ctx, 200, 60, 30, PASTELS[2], 2)
   blob(ctx, 196, 284, 58, PASTELS[1], 1)
   blob(ctx, 10, 262, 28, PASTELS[3], 3)
-  sprig(ctx, 26, 286, 58, 0.3, '#9DB08F')
-  sprig(ctx, 186, 288, 66, -0.28, '#86A07C')
-  for (const [x, y, r, turn] of [[40, 66, 3, 0.2], [168, 28, 4, -0.2], [180, 92, 2.4, 0.3], [28, 118, 2.2, 0]]) star(ctx, x, y, r, '#E3B65B', turn)
+  sprig(ctx, 26, 286, 58, 0.3, LEAF)
+  sprig(ctx, 186, 288, 66, -0.28, '#8FAAB3')
+  for (const [x, y, r, turn] of [[40, 66, 3, 0.2], [168, 28, 4, -0.2], [180, 92, 2.4, 0.3], [28, 118, 2.2, 0]]) heart(ctx, x, y, r, HEART, turn)
 
   const [cx, cy, r] = [W / 2, 104, 50]
   shadow(ctx, true)
@@ -248,14 +250,14 @@ async function drawCover(ctx: Ctx, name: string, birth: string | null | undefine
     ctx.drawImage(bitmap, cx - bitmap.width * scale / 2, cy - r - (bitmap.height * scale - 2 * r) * 0.35, bitmap.width * scale, bitmap.height * scale)
     bitmap.close()
   } else {
-    ctx.fillStyle = PASTELS[3]
+    ctx.fillStyle = PASTELS[1]
     ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r)
-    star(ctx, cx, cy + 2, 24, '#E3B65B', 0.1)
+    heart(ctx, cx, cy + 2, 25, HEART, 0.08)
   }
   ctx.restore()
 
   ctx.textAlign = 'center'
-  ctx.fillStyle = CLAY
+  ctx.fillStyle = ACCENT
   let size = 46
   do ctx.font = `700 ${size}px ${HAND}`; while (ctx.measureText(name).width > W - 2 * MARGIN && (size -= 2) > 8)
   ctx.fillText(name, cx, 199)
@@ -305,7 +307,7 @@ export async function createAlbum({ milestones, babyName, birth }: { milestones:
     doc.addImage(canvas.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, W, H)
   }
 
-  await drawCover(ctx, babyName, birth, items.findLast(item => item.photo)?.photo?.blob ?? null, new Date(events[0].started_at), new Date(events.at(-1)!.started_at))
+  await drawCover(ctx, babyName, birth, items.findLast(item => item.photo && !item.festive)?.photo?.blob ?? null, new Date(events[0].started_at), new Date(events.at(-1)!.started_at))
   addPage(true)
 
   const pages = paginate(items)
@@ -316,7 +318,7 @@ export async function createAlbum({ milestones, babyName, birth }: { milestones:
     const flip = number % 2 === 1
     blob(ctx, flip ? 4 : W - 4, 6, 24, PASTELS[number % 4], number)
     blob(ctx, flip ? W - 4 : 4, H - 4, 22, PASTELS[(number + 1) % 4], number + 2)
-    sprig(ctx, flip ? W - 12 : 12, H - 5, 26, flip ? -0.35 : 0.35, '#9DB08F')
+    sprig(ctx, flip ? W - 12 : 12, H - 5, 26, flip ? -0.35 : 0.35, LEAF)
 
     const last = number === pages.length - 1
     const ending = last ? 20 : 0
@@ -332,7 +334,7 @@ export async function createAlbum({ milestones, babyName, birth }: { milestones:
     }
     ctx.textAlign = 'center'
     if (last && closes) {
-      ctx.fillStyle = CLAY
+      ctx.fillStyle = ACCENT
       ctx.font = `700 13px ${HAND}`
       ctx.fillText('Continuará...', W / 2, y + 8)
     }
