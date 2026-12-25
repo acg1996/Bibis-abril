@@ -40,6 +40,7 @@ export interface DayStat {
   nap: number
   sleep: number
   vitamins: VitaminDLog[]
+  baths: number
 }
 
 export interface Tile { label: string; value: string; change?: string }
@@ -95,6 +96,7 @@ function buildDays(records: Records, from: string, to: string, now: Date): DaySt
   const feedings = groupByDay(records.feedings, f => f.created_at)
   const vitamins = groupByDay(records.vitamins, v => v.created_at)
   const diapers = groupByDay(records.events.filter(e => e.kind === 'diaper'), e => e.started_at)
+  const baths = groupByDay(records.events.filter(e => e.kind === 'bath'), e => e.started_at)
   const sleeps = records.events.filter(e => e.kind === 'sleep')
   const days: DayStat[] = []
   for (let start = parseDay(from); dayKey(start) <= to; start = addDays(start, 1)) {
@@ -110,6 +112,7 @@ function buildDays(records: Records, from: string, to: string, now: Date): DaySt
       key, start, feedings: eaten, ml: mlOf(eaten), nursing: nursingOf(eaten),
       pee: count('Pis'), poop: count('Caca'), both: count('Pis y caca'), diapers: changes.length,
       night, nap, sleep: night + nap, vitamins: vitamins.get(key) ?? [],
+      baths: baths.get(key)?.length ?? 0,
     })
   }
   return days
@@ -260,6 +263,8 @@ function buildTiles(records: Records, days: DayStat[], previous: DayStat[], gaps
   add('Pañales al día', d => d.diapers, v => decimal(v, 1))
   const given = days.filter(d => d.vitamins.length > 0).length
   if (given > 0) tiles.push({ label: 'Vitamina D', value: `${given} de ${days.length} ${days.length === 1 ? 'día' : 'días'}` })
+  const bathed = days.filter(d => d.baths > 0).length
+  if (bathed > 0) tiles.push({ label: 'Baños', value: `${bathed} de ${days.length} ${days.length === 1 ? 'día' : 'días'}` })
   const weight = records.events.findLast(e => e.kind === 'growth' && e.weight_kg !== null)
   if (weight) tiles.push({ label: `Peso el ${formatDate(weight.started_at).slice(0, 5)}`, value: `${decimal(weight.weight_kg!)} kg` })
   return tiles

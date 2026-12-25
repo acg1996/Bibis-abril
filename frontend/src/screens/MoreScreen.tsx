@@ -5,6 +5,7 @@ import { BackupSettings } from '../components/BackupSettings'
 import { Settings } from '../components/Settings'
 import { useBaby } from '../lib/baby'
 import { deleteRow, errorText, saveRow } from '../lib/db'
+import { isUpcoming, milestoneTime, pendingMilestones } from '../lib/milestones'
 import { usePhotoUrl } from '../lib/photos'
 import type { BabyEvent } from '../types'
 import { formatAge, formatDate, formatDay } from '../utils/dateHelpers'
@@ -89,11 +90,35 @@ const Milestone = ({ event }: { event: BabyEvent }) => {
 
 const Milestones = () => {
   const { data, openForm } = useBaby()
+  const groups = pendingMilestones(data.events, data.profile?.birth_date)
   const milestones = data.events.filter(e => e.kind === 'milestone')
   return (
     <div className="space-y-4">
       <button className="btn-primary w-full" onClick={() => openForm({ entity: 'milestone' })}>Añadir hito</button>
-      {milestones.length === 0 && <p className="text-center text-brand-muted">La primera sonrisa, el primer diente...</p>}
+      {groups.length > 0 && (
+        <details className="card py-2" open={milestones.length === 0}>
+          <summary className="font-bold">Elegir de la lista ({groups.reduce((sum, group) => sum + group.ideas.length, 0)} por vivir)</summary>
+          <div className="space-y-5 pt-2 pb-3">
+            {groups.map(({ label, ideas }) => (
+              <section key={label}>
+                <h2 className="text-sm text-brand-muted mb-2">{label}</h2>
+                <div className="flex flex-wrap gap-2">
+                  {ideas.filter(idea => !isUpcoming(idea)).map(idea => (
+                    <button key={idea.name} className="chip" onClick={() => openForm({ entity: 'milestone', defaults: { detail: idea.name, started_at: milestoneTime(idea) } })}>{idea.name}</button>
+                  ))}
+                </div>
+                {ideas.some(isUpcoming) && (
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {ideas.filter(isUpcoming).map(idea => (
+                      <li key={idea.name} className="flex justify-between gap-3"><span>{idea.name}</span><span className="text-brand-muted">{formatDay(idea.day!)}</span></li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
+        </details>
+      )}
       {milestones.map(event => <Milestone key={event.id} event={event} />)}
     </div>
   )

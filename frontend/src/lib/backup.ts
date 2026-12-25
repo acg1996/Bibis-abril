@@ -18,7 +18,7 @@ const TABLES: { table: BackupTable; order: string; label: string }[] = [
   { table: 'shopping_items', order: 'created_at', label: 'cosas de la compra' },
   { table: 'feedings', order: 'created_at', label: 'tomas' },
   { table: 'vitamin_d', order: 'created_at', label: 'vitaminas D' },
-  { table: 'events', order: 'started_at', label: 'pañales, sueños, medidas y demás' },
+  { table: 'events', order: 'started_at', label: 'pañales, sueños, baños, medidas y demás' },
 ]
 const FORMAT = 'bibis-copia'
 const BATCH = 200

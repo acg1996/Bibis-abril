@@ -58,6 +58,7 @@
     --color-gray-100: #3A3430;
     --color-gray-500: #B5ADA3;
     --color-sky-600: #56B6EE;
+    --color-teal-600: #2DD4BF;
     --color-indigo-500: #A5A6FA;
     --color-indigo-600: #A5A6FA;
     --color-amber-600: #F5B942;
@@ -346,6 +347,6 @@ input::-webkit-date-and-time-value {
   margin: 0;
 }
 
-.card li:has(> .row:not(.row-alert)) + li:has(> .row), .card li.row:not(.row-alert) + li:is(.row, :has(> .row)) {
+.card li:has(> .row:not(.row-alert)) + li:is(.row, :has(> .row)), .card li.row:not(.row-alert) + li:is(.row, :has(> .row)) {
   border-top: 1px solid var(--color-brand-secondary);
 }

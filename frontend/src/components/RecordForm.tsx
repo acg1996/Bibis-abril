@@ -41,11 +41,22 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
   const [entity] = useState(() => getEntity(request.entity, baby))
   const [values, setValues] = useState<Record<string, Value>>(() => Object.fromEntries(entity.fields.map(field =>
     [field.name, toInput(field, record ? record[field.name] : defaults?.[field.name] ?? field.initial)])))
+  const [initialTime] = useState(values.started_at)
   const [photo, setPhoto] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   const set = (name: string, value: Value) => setValues(current => ({ ...current, [name]: value }))
+
+  /** Pone el texto elegido y su fecha, sin pisar una fecha que se haya cambiado a mano. */
+  const suggest = (field: Field, text: string) => {
+    const options = field.suggestions?.flatMap(group => group.options) ?? []
+    const [previous, next] = [values[field.name], text].map(value => options.find(option => option.value === value))
+    setValues(current => ({
+      ...current, [field.name]: text,
+      ...(next && (current.started_at === previous?.at || current.started_at === initialTime) && { started_at: next.at }),
+    }))
+  }
 
   const validate = (): string => {
     for (const field of entity.fields) {
@@ -152,6 +163,17 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
     return (
       <div key={field.name}>
         <label htmlFor={id} className="text-sm font-medium text-brand-muted">{field.label}</label>
+        {field.suggestions && !record && !defaults?.[field.name] && (
+          <select className="field w-full mt-2" aria-label="Elegir de la lista" onChange={e => suggest(field, e.target.value)}
+            value={field.suggestions.some(group => group.options.some(option => option.value === value)) ? String(value) : ''}>
+            <option value="">Elegir de la lista...</option>
+            {field.suggestions.map(group => (
+              <optgroup key={group.label} label={group.label}>
+                {group.options.map(option => <option key={option.value} value={option.value}>{option.value}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        )}
         {field.type === 'textarea' && (
           <textarea {...common} rows={3} maxLength={2000} placeholder={field.placeholder} onChange={e => set(field.name, e.target.value)} />
         )}

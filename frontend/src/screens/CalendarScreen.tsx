@@ -9,6 +9,9 @@ import { addDays, dayKey, formatDay, formatTime, formatWhen, parseDay } from '..
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
 
+/** Un aro, para no confundirlo con los puntos de color. */
+const BATH_MARK = 'border-2 border-teal-600'
+
 /** Semanas completas, de lunes a domingo, que cubren el mes. */
 const monthDays = (month: Date) => {
   const first = new Date(month.getFullYear(), month.getMonth(), 1)
@@ -38,6 +41,7 @@ export const CalendarScreen = () => {
   const appointmentDays = new Set(data.appointments.map(a => dayKey(a.starts_at)))
   const vaccineDays = new Set(data.vaccines.map(vaccineDay))
   const milestoneDays = new Set(data.events.filter(e => e.kind === 'milestone').map(e => dayKey(e.started_at)))
+  const bathDays = new Set(data.events.filter(e => e.kind === 'bath').map(e => dayKey(e.started_at)))
   const illnessesOn = (key: string) => data.illnesses.filter(i => i.started_on <= key && key <= (i.ended_on ?? today))
   const move = (months: number) => setMonth(m => new Date(m.getFullYear(), m.getMonth() + months, 1))
   const upcoming = data.appointments.filter(a => new Date(a.starts_at) > new Date()).slice(0, 5)
@@ -74,6 +78,7 @@ export const CalendarScreen = () => {
               appointmentDays.has(key) && ['cita', 'bg-brand-accent'],
               vaccineDays.has(key) && ['vacuna', 'bg-sky-600'],
               milestoneDays.has(key) && ['hito', 'bg-amber-500'],
+              bathDays.has(key) && ['baño', BATH_MARK],
             ].filter(mark => mark !== false)
             return (
               <button key={key} onClick={() => setSelected(key)} aria-pressed={selected === key}
@@ -88,7 +93,7 @@ export const CalendarScreen = () => {
           })}
         </div>
         <p className="flex flex-wrap justify-center gap-x-3 text-xs text-brand-muted mt-3">
-          {[['Cita', 'bg-brand-accent'], ['Vacuna', 'bg-sky-600'], ['Hito', 'bg-amber-500'], ['Mala', 'bg-red-200']].map(([label, color]) => (
+          {[['Cita', 'bg-brand-accent'], ['Vacuna', 'bg-sky-600'], ['Hito', 'bg-amber-500'], ['Baño', BATH_MARK], ['Mala', 'bg-red-200']].map(([label, color]) => (
             <span key={label} className="flex items-center gap-1"><span className={`size-2 rounded-full ${color}`} />{label}</span>
           ))}
         </p>
