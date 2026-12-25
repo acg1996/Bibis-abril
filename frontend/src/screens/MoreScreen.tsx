@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight, FileText, IdCard, Pencil, Phone, Plus, Settings as Gear, ShoppingCart, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { AccountSettings } from '../components/AccountSettings'
 import { BackupSettings } from '../components/BackupSettings'
+import { PdfButton } from '../components/PdfButton'
 import { Settings } from '../components/Settings'
 import { useBaby } from '../lib/baby'
 import { deleteRow, errorText, saveRow } from '../lib/db'
@@ -89,7 +90,7 @@ const Milestone = ({ event }: { event: BabyEvent }) => {
 }
 
 const Milestones = () => {
-  const { data, openForm } = useBaby()
+  const { data, babyName, openForm } = useBaby()
   const groups = pendingMilestones(data.events, data.profile?.birth_date)
   const milestones = data.events.filter(e => e.kind === 'milestone')
   return (
@@ -118,6 +119,10 @@ const Milestones = () => {
             ))}
           </div>
         </details>
+      )}
+      {milestones.length > 0 && (
+        <PdfButton secondary label={`Álbum de ${babyName} en PDF`} what="el álbum" done="Álbum listo"
+          create={async () => (await import('../utils/album')).createAlbum({ milestones, babyName, birth: data.profile?.birth_date })} />
       )}
       {milestones.map(event => <Milestone key={event.id} event={event} />)}
     </div>
