@@ -28,8 +28,8 @@ const page = `<!doctype html><meta name=viewport content="width=device-width"><b
   window.paradas = 0; addEventListener('bibis-parada', () => paradas++)
   ;(async () => { for (;;) { try {
     const code = await (await fetch('orden')).text()
-    if (code) { let out; try { out = await (0, eval)(code) } catch (e) { out = 'ERROR ' + e } await fetch('respuesta', { method: 'POST', body: JSON.stringify(out ?? null) }) }
-  } catch {} await new Promise(r => setTimeout(r, 200)) } })()
+    if (code) { let out; try { out = await (0, eval)(code) } catch (e) { out = 'ERROR ' + e } await fetch('respuesta', { method: 'POST', body: JSON.stringify(out === undefined ? null : out) }) }
+  } catch (e) {} await new Promise(r => setTimeout(r, 200)) } })()
 </script>`
 http.createServer(async (request, response) => {
   let body = ''
@@ -122,13 +122,14 @@ try {
   check('1 no vuelve a sonar', !ringing())
 
   // 2. La pone el otro padre desde su móvil, con esta app cerrada; y la quita mientras suena.
+  // La app solo sabe que la toma es a esa hora, sin alarma: se entera en la consulta de un minuto antes.
+  due = deviceNow() + 140000
+  await run(`BibisAndroid.schedule('f2', ${due}, false)`)
   await leave()
-  due = deviceNow() + 25000
   next = { known: true, feeding: 'f2', due, ring: true }
-  adb('root')
-  await wait(3000)
-  shell(`am broadcast -n ${APP}/${CODE}.AlarmReceiver -a app.bibis.abril.CONSULTAR`)
-  check('2 suena una alarma puesta desde otro móvil', await until(sounding, 60000))
+  const before = calls.length
+  check('2 consulta sola, en reposo', await until(() => calls.slice(before).some(c => c.name === 'next_device_alarm'), 110000))
+  check('2 suena una alarma puesta desde otro móvil', await until(sounding, 90000))
   next = { ...next, ring: false }
   check('2 se calla al pararla en otro dispositivo', await until(() => !ringing(), 35000))
 
@@ -168,10 +169,15 @@ try {
   // 7. Guardar un archivo.
   await run(`BibisAndroid.beginFile('reporte.pdf', 'application/pdf'); BibisAndroid.addToFile(btoa('hola')); BibisAndroid.endFile()`)
   check('7 pregunta dónde guardarlo', await until(() => /ResumedActivity.*documentsui/.test(shell('dumpsys activity activities')), 10000))
-  await wait(1500)
+  await wait(4000)
   shot('4_guardar')
   check('7 guarda', await tap('(SAVE|GUARDAR)'))
-  check('7 contenido', await until(() => shell("cat /sdcard/Download/reporte.pdf /sdcard/Documents/reporte.pdf /sdcard/reporte.pdf 2>/dev/null").includes('hola'), 8000))
+  await wait(2500)
+  shot('4b_guardado')
+  adb('root')
+  await wait(3000)
+  const saved = shell("find /data/media/0 -name 'reporte*' -exec cat {} +")
+  check('7 contenido', saved.includes('hola'), saved)
 
   // 8. Tras reiniciar sigue puesta.
   adb('reboot')

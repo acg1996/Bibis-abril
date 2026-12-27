@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.media.AudioManager;
@@ -82,7 +83,12 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(this), "BibisAndroid");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
-        web.loadUrl(BuildConfig.URL);
+        if (outdated()) {
+            showMessage("El navegador interno de esta tableta es antiguo y Bibis no se vería bien.",
+                    "market://details?id=com.google.android.webview", "Actualizar «Android System WebView»");
+        } else {
+            web.loadUrl(BuildConfig.URL);
+        }
 
         if (Build.VERSION.SDK_INT >= 33 && !getSystemService(NotificationManager.class).areNotificationsEnabled()) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
@@ -97,6 +103,22 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    /** Las versiones viejas no entienden la web y la dejarían en blanco. */
+    private static boolean outdated() {
+        PackageInfo view = WebView.getCurrentWebViewPackage();
+        if (BuildConfig.DEBUG || view == null || view.versionName == null) return false;
+        try {
+            return Integer.parseInt(view.versionName.split("\\.")[0]) < 111;
+        } catch (NumberFormatException other) {
+            return false;
+        }
+    }
+
+    private void showMessage(String text, String link, String label) {
+        web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:20px sans-serif;text-align:center;padding:30vh 24px 0'><p>"
+                + text + "</p><p><a href='" + link + "'>" + label + "</a></p>", "text/html", "utf-8", null);
+    }
+
     private class Client extends WebViewClient {
         /** Dentro solo se abre Bibis: así ninguna otra página puede usar las alarmas. */
         @Override
@@ -109,8 +131,7 @@ public class MainActivity extends Activity {
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (!request.isForMainFrame()) return;
-            view.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:20px sans-serif;text-align:center;padding:30vh 24px 0'>"
-                    + "<p>Bibis necesita conexión la primera vez.</p><p><a href='" + BuildConfig.URL + "'>Reintentar</a></p>", "text/html", "utf-8", null);
+            showMessage("Bibis necesita conexión la primera vez.", BuildConfig.URL, "Reintentar");
         }
 
         /** Android puede cerrar la página para liberar memoria: se vuelve a abrir. */

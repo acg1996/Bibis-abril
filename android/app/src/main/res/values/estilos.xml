@@ -4,5 +4,6 @@
     <style name="Bibis" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/fondo</item>
         <item name="android:colorAccent">#B5583A</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
