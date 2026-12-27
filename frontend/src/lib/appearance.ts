@@ -1,3 +1,5 @@
+import { android } from './android'
+
 /** Colores y modo claro u oscuro. Se guarda en cada móvil; index.html lo aplica antes de pintar. */
 
 export const PALETTES = [
@@ -39,8 +41,9 @@ function apply({ palette, mode }: Appearance) {
   root.dataset.mode = mode === 'dark' || (mode === 'auto' && systemDark.matches) ? 'dark' : 'light'
   root.dataset.palette = palette
   // La barra de arriba del móvil, del mismo color que el fondo.
-  document.querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', getComputedStyle(root).getPropertyValue('--color-brand-primary').trim())
+  const background = getComputedStyle(root).getPropertyValue('--color-brand-primary').trim()
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background)
+  android?.look(background, root.dataset.mode === 'dark')
 }
 
 export function saveAppearance(appearance: Appearance) {

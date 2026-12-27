@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { Bell, KeyRound, LogOut } from 'lucide-react'
+import { android } from '../lib/android'
 import { changePassword, MIN_PASSWORD_LENGTH } from '../lib/auth'
 import { clearChanges, getChanges } from '../lib/offline'
 import { unsubscribePush, type Push } from '../lib/push'
+import { isIPhone } from '../lib/iphoneClock'
 import { supabase } from '../lib/supabase'
+import { AndroidAlarm, IPhoneClock } from './AlarmSettings'
 
 const PUSH_TEXT: Record<Push['status'], string> = {
   loading: 'Comprobando...',
@@ -57,7 +60,8 @@ export const AccountSettings = ({ name, email, push }: { name: string; email: st
 
   return (
     <div className="space-y-5">
-      <section className="card space-y-4">
+      <AndroidAlarm />
+      {!android && <section className="card space-y-4">
         <h2 className="text-xl font-bold text-brand-text flex items-center gap-2"><Bell size={20} /> Avisos</h2>
         <p className="text-sm text-brand-muted" role="status">{push.message || PUSH_TEXT[push.status]}</p>
         {push.status === 'off' && (
@@ -69,7 +73,8 @@ export const AccountSettings = ({ name, email, push }: { name: string; email: st
             <button className="btn-secondary flex-1" onClick={() => void push.disable()}>Desactivar</button>
           </div>
         )}
-      </section>
+      </section>}
+      {isIPhone && <IPhoneClock />}
 
       <form className="card space-y-4" onSubmit={handlePassword}>
         <h2 className="text-xl font-bold text-brand-text flex items-center gap-2"><KeyRound size={20} /> Contraseña de {name}</h2>

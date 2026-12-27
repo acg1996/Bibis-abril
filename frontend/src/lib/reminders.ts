@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { DEFAULT_INTERVAL_MINUTES, type Alarm, type Feeding } from '../types'
-import { cached, canTry, limit, readCache, withPending } from './offline'
+import { android } from './android'
+import { cached, canTry, getPending, limit, readCache, withPending } from './offline'
 import { supabase } from './supabase'
 
 const CHECK_MS = 5000 // comprobación local, sin red
@@ -38,6 +39,13 @@ function toNextFeeding(saved: LastFeeding[]): NextFeeding | null {
   }
 }
 
+const rings = (next: NextFeeding, userId: string) => next.alarms.some(alarm => alarm.for_user === userId && !alarm.acknowledged_at)
+
+/** Avisa al servidor de que ya no hace falta insistir. */
+const acknowledge = (feedingId: string, userId: string) => limit(supabase.from('alarms')
+  .update({ acknowledged_at: new Date().toISOString() })
+  .eq('feeding_id', feedingId).eq('for_user', userId).select('id'))
+
 /** Próxima toma y sus alarmas. BabyProvider la actualiza junto con el resto de datos. */
 export function useNextFeeding(userId: string) {
   const [next, setNext] = useState(() => toNextFeeding(readCache<LastFeeding[]>(CACHE) ?? []))
@@ -47,7 +55,16 @@ export function useNextFeeding(userId: string) {
 
   const refresh = useCallback(async () => {
     try {
-      const latest = toNextFeeding((await cached(CACHE, queryLastFeedings)).value)
+      const { value, stale } = await cached(CACHE, queryLastFeedings)
+      const latest = toNextFeeding(value)
+      if (android && !latest && !stale) android.schedule('', 0, false)
+      if (android && latest) {
+        const stopped = android.stoppedAlarm() === latest.feedingId
+        if (stopped) setSilenced(latest.feedingId)
+        if (stopped && !stale && rings(latest, userId)) void acknowledge(latest.feedingId, userId)
+        // Unos datos viejos no deben quitar una alarma que la app ya conoce.
+        if (!stale || getPending().length > 0) android.schedule(latest.feedingId, latest.time, !stopped && rings(latest, userId))
+      }
       setNext(latest)
       setNow(Date.now())
       return latest
@@ -55,14 +72,19 @@ export function useNextFeeding(userId: string) {
       console.error('Error al consultar la próxima toma:', err)
       return null
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
     const clock = window.setInterval(() => setNow(Date.now()), CHECK_MS)
-    return () => {
-      clearInterval(clock)
-    }
+    return () => clearInterval(clock)
   }, [])
+
+  useEffect(() => {
+    // La alarma se ha parado desde la pantalla de Android.
+    const onStopped = () => void refresh()
+    window.addEventListener('bibis-parada', onStopped)
+    return () => window.removeEventListener('bibis-parada', onStopped)
+  }, [refresh])
 
   /** Pone o quita la alarma de la próxima toma para un padre. */
   const setAlarm = async (forUser: string, on: boolean) => {
@@ -101,11 +123,10 @@ export function useNextFeeding(userId: string) {
     setError('')
     // En este móvil deja de sonar siempre, aunque no se pueda avisar al servidor.
     setSilenced(next.feedingId)
+    android?.stop(next.feedingId)
     try {
       if (!canTry()) throw new Error('Sin conexión')
-      const { error: failure } = await limit(supabase.from('alarms')
-        .update({ acknowledged_at: new Date().toISOString() })
-        .eq('feeding_id', next.feedingId).eq('for_user', userId).select('id'))
+      const { error: failure } = await acknowledge(next.feedingId, userId)
       if (failure) throw failure
     } catch (err) {
       console.error('No se pudo parar la alarma en el servidor:', err)
@@ -115,8 +136,7 @@ export function useNextFeeding(userId: string) {
   }
 
   const due = next !== null && now >= next.time
-  const ringing = due && silenced !== next.feedingId && now < next.time + RING_LIMIT_MS &&
-    next.alarms.some(alarm => alarm.for_user === userId && !alarm.acknowledged_at)
+  const ringing = due && silenced !== next.feedingId && now < next.time + RING_LIMIT_MS && rings(next, userId)
 
   return { next, now, due, ringing, error, refresh, setAlarm, stopAlarm, onFeedingSaved }
 }

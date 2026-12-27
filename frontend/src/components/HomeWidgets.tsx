@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Archive, Baby, Bath, Bean, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Droplet, Droplets, HeartPulse, Milk, Moon, Pill, Ruler,
+  AlarmClock, Archive, Baby, Bath, Bean, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Droplet, Droplets, HeartPulse, Milk, Moon, Pill, Ruler,
   ShoppingCart, Star, Sun, Syringe, Thermometer, type LucideIcon,
 } from 'lucide-react'
 import { isMedicationActive, useBaby } from '../lib/baby'
@@ -8,6 +8,7 @@ import { fetchDay, type DayRecords } from '../lib/db'
 import { describeFeeding, toEntries } from '../lib/describe'
 import type { EntityId } from '../lib/entities'
 import { QUICK_ACTIONS, type HomeLayout, type QuickId, type WidgetId } from '../lib/homeLayout'
+import { clockLink, usesClock } from '../lib/iphoneClock'
 import { milestoneTime, pendingMilestones } from '../lib/milestones'
 import { usePhotoUrl } from '../lib/photos'
 import type { PageId } from '../screens/MoreScreen'
@@ -77,6 +78,11 @@ const NextFeeding = () => {
           <p className="text-sm font-medium text-brand-muted mb-2">Poner alarma a:</p>
           <AlarmPicker parents={parents} selected={alarms.map(a => a.for_user)} onToggle={(id, on) => void toggle(id, on).then(refresh)} disabled={saving} />
           {fromOther && <p className="text-sm text-brand-muted mt-2">{nameOf(fromOther.created_by)} te ha puesto la alarma.</p>}
+          {usesClock() && alarms.some(alarm => alarm.for_user === user.user_id) && (
+            <a className="btn-secondary w-full mt-3 flex items-center justify-center gap-2" href={clockLink(new Date(next.time))}>
+              <AlarmClock size={18} /> Ponerla en el Reloj a las {formatTime(new Date(next.time))}
+            </a>
+          )}
         </div>
       )}
       {reminder.error && <p role="alert" className="mt-3 text-sm text-red-700">{reminder.error}</p>}

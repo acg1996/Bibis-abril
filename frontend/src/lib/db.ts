@@ -94,12 +94,13 @@ const PAGE_SIZE = 1000
 const PAGE_MS = 20000
 
 /** Supabase devuelve como mucho 1000 filas por consulta: se piden por páginas. */
-export async function fetchAll<T>(table: Table | 'settings', dateColumn: string, from: Date | null): Promise<T[]> {
+export async function fetchAll<T>(table: Table | 'settings', dateColumn: string, from: Date | null, to?: Date): Promise<T[]> {
   if (!navigator.onLine) throw new Error('Sin conexión')
   const rows: T[] = []
   while (true) {
     let query = supabase.from(table).select('*')
     if (from) query = query.gte(dateColumn, from.toISOString())
+    if (to) query = query.lt(dateColumn, to.toISOString())
     const { data, error } = await limit(query
       .order(dateColumn).order('id')
       .range(rows.length, rows.length + PAGE_SIZE - 1), PAGE_MS)
@@ -107,4 +108,41 @@ export async function fetchAll<T>(table: Table | 'settings', dateColumn: string,
     rows.push(...(data as T[]))
     if (data.length < PAGE_SIZE) return rows
   }
+}
+
+const MONTH = 'mes:'
+
+async function queryMonth(from: Date, to: Date): Promise<DayRecords> {
+  const [feedings, vitamins, events] = await Promise.all([
+    fetchAll<Feeding>('feedings', 'created_at', from, to),
+    fetchAll<VitaminDLog>('vitamin_d', 'created_at', from, to),
+    // Desde un día antes, por el sueño que cruza la medianoche.
+    fetchAll<BabyEvent>('events', 'started_at', addDays(from, -1), to),
+  ])
+  // Se guarda en el móvil sin notas ni lo que el calendario no usa, para que ocupe poco.
+  return {
+    feedings: feedings.map(({ id, created_at, milk_type, amount_ml }) => ({ id, created_at, milk_type, amount_ml }) as Feeding),
+    vitamins: vitamins.filter(v => v.took).map(({ id, created_at }) => ({ id, created_at }) as VitaminDLog),
+    events: events.filter(e => e.kind === 'diaper' || e.kind === 'sleep')
+      .map(({ id, kind, started_at, ended_at, detail }) => ({ id, kind, started_at, ended_at, detail }) as BabyEvent),
+  }
+}
+
+const mergeMonth = ({ feedings, vitamins, events }: DayRecords): DayRecords => ({
+  feedings: withPending('feedings', feedings),
+  vitamins: withPending('vitamin_d', vitamins),
+  events: withPending('events', events),
+})
+
+/** Lo último que se vio de un mes, para enseñarlo mientras carga. */
+export const peekMonth = (from: Date): DayRecords | null => {
+  const saved = readCache<DayRecords>(MONTH + dayKey(from))
+  return saved ? mergeMonth(saved) : null
+}
+
+/** Tomas, vitamina D, pañales y sueño entre dos días, para el calendario. */
+export async function fetchMonth(from: Date, to: Date): Promise<DayRecords> {
+  const { value } = await cached(MONTH + dayKey(from), () => queryMonth(from, to))
+  trimCache(MONTH, 3)
+  return mergeMonth(value)
 }
