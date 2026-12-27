@@ -12,7 +12,7 @@ mkdirSync(shots, { recursive: true })
 let bad = 0
 const check = (name, passed, extra = '') => { if (!passed) bad++; console.log(passed ? 'ok   ' : 'FALLO', name, passed ? '' : extra) }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1e8 })
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1e8, timeout: 60000 })
 const shell = command => { try { return adb('shell', command) } catch (error) { return String(error.stdout ?? '') } }
 const shot = name => writeFileSync(`${shots}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }))
 const until = async (test, ms) => {
@@ -176,7 +176,6 @@ try {
   // 8. Tras reiniciar sigue puesta.
   adb('reboot')
   await wait(15000)
-  adb('wait-for-device')
   check('8 reinicia', await until(() => shell('getprop sys.boot_completed').trim() === '1', 150000))
   check('8 la alarma sigue puesta tras reiniciar', await until(planned, 90000))
 
