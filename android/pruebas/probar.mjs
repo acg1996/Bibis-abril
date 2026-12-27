@@ -64,9 +64,7 @@ const openApp = async () => {
 const leave = async () => {
   shell('input keyevent KEYCODE_HOME')
   await wait(1500)
-  shell(`am kill ${APP}`)
-  await wait(1000)
-  check('  la app está cerrada', !shell(`pidof ${APP}`).trim())
+  check('  la app está cerrada', await until(() => { shell(`am kill ${APP}`); return !shell(`pidof ${APP}`).trim() }, 15000))
   shell('dumpsys battery unplug; input keyevent KEYCODE_SLEEP')
   await wait(1500)
   shell('dumpsys deviceidle force-idle')
@@ -161,8 +159,12 @@ try {
   // 6. El botón de probar no pisa la alarma de verdad.
   await run('BibisAndroid.test()')
   check('6 la prueba suena', await until(sounding, 30000))
-  await tap('Parar alarma') || shell(`am stopservice -n ${APP}/${CODE}.AlarmService`)
+  shell('cmd statusbar expand-notifications')
+  await wait(1500)
+  check('6 botón de parar en la notificación', await tap('Parar alarma'))
   check('6 la prueba se para', await until(() => !ringing(), 8000))
+  shell('cmd statusbar collapse')
+  await wait(1000)
   const planned = () => shell('dumpsys alarm').split('\n').some(line => line.includes(APP) && /SONAR|RTC_WAKEUP/.test(line))
   check('6 la de verdad sigue puesta', planned())
 
@@ -171,7 +173,7 @@ try {
   check('7 pregunta dónde guardarlo', await until(() => /ResumedActivity.*documentsui/.test(shell('dumpsys activity activities')), 10000))
   await wait(4000)
   shot('4_guardar')
-  check('7 guarda', await tap('(SAVE|GUARDAR)'))
+  check('7 guarda', await tap('(?:SAVE|GUARDAR)'))
   await wait(2500)
   shot('4b_guardado')
   adb('root')
