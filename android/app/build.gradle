@@ -42,4 +42,6 @@ android {
 
 dependencies {
     implementation 'com.android.billingclient:billing:9.2.1'
+    // Sin esto la librería de pagos trae clases de Kotlin repetidas.
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
 }
