@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Bell, ChevronRight, HeartPulse, LayoutGrid } from 'lucide-react'
 import { HomeEditor } from '../components/HomeEditor'
 import { Widget } from '../components/HomeWidgets'
+import { android } from '../lib/android'
 import { useBaby } from '../lib/baby'
 import { fetchDay, peekDay, type DayRecords } from '../lib/db'
 import { useHomeLayout, type WidgetId } from '../lib/homeLayout'
@@ -71,7 +72,7 @@ export const HomeScreen = ({ onOpenHealth, onOpenPage }: { onOpenHealth: () => v
           {data.profile?.birth_date && <p className="text-brand-muted">{formatAge(data.profile.birth_date)}</p>}
         </div>
         <div className="flex gap-2">
-          {push.status !== 'on' && <button onClick={() => void push.enable()} title="Activar avisos" aria-label="Activar avisos"
+          {push.status !== 'on' && !android && <button onClick={() => void push.enable()} title="Activar avisos" aria-label="Activar avisos"
             className="p-3 rounded-full bg-brand-soft text-brand-soft-text">
             <Bell size={20} />
           </button>}
