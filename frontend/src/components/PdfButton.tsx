@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Download, Share2 } from 'lucide-react'
+import { android, saveInAndroid } from '../lib/android'
 
 const canShare = (file: File) => Boolean(navigator.canShare?.({ files: [file] }))
 
-const downloadFile = (file: File) => {
+const downloadFile = async (file: File) => {
+  if (android) return saveInAndroid(file)
   const url = URL.createObjectURL(file)
   const link = document.createElement('a')
   link.href = url
@@ -41,7 +43,7 @@ export const PdfButton = ({ create, label = 'Descargar PDF', what = 'el PDF', do
       setFile(report)
       // En el iPhone, un archivo que no es PDF se guarda mejor desde el menú de compartir.
       if (report.type === 'application/pdf' || !canShare(report) || !matchMedia('(pointer: coarse)').matches) {
-        downloadFile(report)
+        await downloadFile(report)
         onSaved?.()
       }
     } catch (err) {

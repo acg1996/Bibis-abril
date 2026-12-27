@@ -8,6 +8,7 @@ import { Login } from './components/Login'
 import { RecordForm } from './components/RecordForm'
 import { Sheet } from './components/Sheet'
 import { useAlarmSound } from './lib/alarmSound'
+import { android, linkAndroid } from './lib/android'
 import { BabyProvider, useBaby, type FormRequest } from './lib/baby'
 import { savedText, type Saved } from './lib/db'
 import { cached, clearCache, readCache, setOfflineUser } from './lib/offline'
@@ -53,7 +54,8 @@ const BottleSheet = ({ onClose }: { onClose: () => void }) => {
 function Main({ user, parents }: { user: Parent & { email: string }; parents: Parent[] }) {
   const reminder = useNextFeeding(user.user_id)
   const push = usePush()
-  useAlarmSound(reminder.ringing)
+  useAlarmSound(reminder.ringing && !android) // en Android suena la alarma de la app
+  useEffect(() => { void linkAndroid(user.user_id) }, [user.user_id])
   const [tab, setTab] = useState<TabId>('home')
   const [page, setPage] = useState<PageId | null>(null) // apartado de Más que se abre
   const [visit, setVisit] = useState(0) // al tocar una pestaña se vuelve a su portada
@@ -115,7 +117,10 @@ function App() {
       // Sin conexión no se puede renovar la sesión, pero sigue guardada en el móvil.
       if (event === 'INITIAL_SESSION' && !session && storedUser()) return
       // Lo pendiente de enviar se conserva: la sesión puede haber caducado.
-      if (event === 'SIGNED_OUT') clearCache()
+      if (event === 'SIGNED_OUT') {
+        clearCache()
+        android?.forget()
+      }
       setUser(previous => previous?.id === session?.user.id && previous !== undefined ? previous : session?.user ?? null)
     })
     return () => data.subscription.unsubscribe()

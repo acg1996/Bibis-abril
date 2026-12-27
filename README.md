@@ -13,6 +13,7 @@ Aplicación web para que los padres de **Abril** lleven juntos su día a día: t
 - Copia de seguridad en un archivo, con fotos, y restauración de lo que falte
 - Percentiles de crecimiento de la OMS (niñas, de 0 a 24 meses), orientativos
 - Avisos y alarmas en el móvil aunque la app esté cerrada, para uno mismo o para el otro padre
+- App de Android con alarma de despertador, y alarma en el Reloj del iPhone mediante un atajo (Más > Ajustes)
 
 ## Tech Stack
 
@@ -49,6 +50,7 @@ Bibis-abril/
 │       ├── screens/                # Inicio, Calendario, Salud y Más
 │       ├── lib/                    # Datos, sesión, cola sin conexión, copias, avisos y alarmas
 │       └── utils/                  # Fechas y reportes PDF
+├── android/                        # App de Android: enseña la web y añade la alarma
 ├── migrations/                     # SQL de la base de datos
 └── supabase/functions/avisos/      # Envía los avisos
 ```
@@ -61,7 +63,15 @@ Bibis-abril/
 
 ## Puesta en marcha
 
-Los pasos de Supabase y de cada móvil están en `PUBLICAR_LOGIN_Y_AVISOS.md`. Después se ejecutan `migrations/copias_y_registro.sql` y `migrations/banos.sql`.
+Los pasos de Supabase y de cada móvil están en `PUBLICAR_LOGIN_Y_AVISOS.md`. Después se ejecutan `migrations/copias_y_registro.sql`, `migrations/banos.sql` y `migrations/alarma_android.sql`.
+
+## App de Android
+
+Enseña la web publicada, así que se actualiza sola con cada publicación. Solo hay que volver a instalar el APK si cambia algo de `android/`.
+
+GitHub la compila y la prueba en dos tabletas simuladas (`.github/workflows/android.yml`) con cada cambio en esa carpeta; el APK queda en el apartado **Artifacts**. Se firma con los secretos `BIBIS_KEYSTORE` (en base64) y `BIBIS_KEYSTORE_PASSWORD`; sin ellos usa una clave de pruebas, que cambia cada vez y obliga a desinstalar para actualizar.
+
+Con la app cerrada, la tableta consulta cada 15 minutos la próxima alarma con una clave propia del dispositivo, que no da acceso a ningún otro dato.
 
 ---
 
