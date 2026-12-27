@@ -1,16 +1,43 @@
 import { useEffect, useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, HeartPulse, Plus, Syringe } from 'lucide-react'
+import {
+  Baby, Bath, Bean, CalendarDays, ChevronLeft, ChevronRight, Droplet, HeartPulse, Milk, Moon, Pill, Plus, Ruler, SlidersHorizontal, Star, Sun, Syringe,
+  Thermometer, type LucideIcon,
+} from 'lucide-react'
+import { Sheet } from '../components/Sheet'
 import { Timeline } from '../components/Timeline'
 import { useBaby } from '../lib/baby'
-import { fetchDay, type DayRecords } from '../lib/db'
+import {
+  buildCells, DEFAULT_VIEW, MARKS, needsMonth, NUMBERS, readView, saveView, type CalendarView, type MarkId,
+} from '../lib/calendarView'
+import { fetchDay, fetchMonth, peekMonth, type DayRecords } from '../lib/db'
 import { toEntries } from '../lib/describe'
 import type { Appointment } from '../types'
 import { addDays, dayKey, formatDay, formatTime, formatWhen, parseDay } from '../utils/dateHelpers'
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
 
-/** Un aro, para no confundirlo con los puntos de color. */
-const BATH_MARK = 'border-2 border-teal-600'
+const LOOK: Record<Exclude<MarkId, 'illness'>, { icon: LucideIcon; tone: string }> = {
+  appointment: { icon: CalendarDays, tone: 'text-brand-accent' },
+  vaccine: { icon: Syringe, tone: 'text-sky-600' },
+  milestone: { icon: Star, tone: 'text-amber-600' },
+  bath: { icon: Bath, tone: 'text-teal-600' },
+  poop: { icon: Bean, tone: 'text-amber-600' },
+  pee: { icon: Droplet, tone: 'text-sky-600' },
+  bottle: { icon: Milk, tone: 'text-brand-accent' },
+  breast: { icon: Baby, tone: 'text-brand-accent' },
+  sleep: { icon: Moon, tone: 'text-indigo-500' },
+  vitamin: { icon: Sun, tone: 'text-green-600' },
+  medicine: { icon: Pill, tone: 'text-green-600' },
+  temperature: { icon: Thermometer, tone: 'text-red-600' },
+  symptom: { icon: HeartPulse, tone: 'text-red-600' },
+  growth: { icon: Ruler, tone: 'text-green-600' },
+}
+
+const MarkIcon = ({ id, size }: { id: MarkId; size: number }) => {
+  if (id === 'illness') return <span className="rounded bg-red-200" style={{ width: size, height: size }} />
+  const { icon: Icon, tone } = LOOK[id]
+  return <Icon size={size} strokeWidth={2.75} className={`shrink-0 ${tone}`} aria-hidden />
+}
 
 /** Semanas completas, de lunes a domingo, que cubren el mes. */
 const monthDays = (month: Date) => {
@@ -20,8 +47,46 @@ const monthDays = (month: Date) => {
   return Array.from({ length: Math.ceil(count / 7) * 7 }, (_, i) => addDays(start, i))
 }
 
+const ViewSheet = ({ view, onChange, onClose }: { view: CalendarView; onChange: (view: CalendarView) => void; onClose: () => void }) => (
+  <Sheet title="Qué se ve en el calendario" onClose={onClose}>
+    <div className="space-y-6">
+      <section>
+        <h3 className="font-bold mb-1">Marcas en cada día</h3>
+        <p className="text-sm text-brand-muted mb-3">Toca para ponerlas o quitarlas.</p>
+        <div className="flex flex-wrap gap-2">
+          {MARKS.map(({ id, label }) => {
+            const on = view.marks.includes(id)
+            return (
+              <button key={id} type="button" aria-pressed={on} className={`chip flex items-center gap-1.5 ${on ? 'selected' : ''}`}
+                onClick={() => onChange({ ...view, marks: on ? view.marks.filter(other => other !== id) : [...view.marks, id] })}>
+                <MarkIcon id={id} size={16} /> {label}
+              </button>
+            )
+          })}
+        </div>
+      </section>
+      <section>
+        <h3 className="font-bold mb-1">Número debajo de cada día</h3>
+        <p className="text-sm text-brand-muted mb-3">El total del día de lo que elijas.</p>
+        <div className="flex flex-wrap gap-2">
+          {NUMBERS.map(({ id, label }) => (
+            <button key={id} type="button" aria-pressed={view.number === id} className={`chip ${view.number === id ? 'selected' : ''}`}
+              onClick={() => onChange({ ...view, number: id })}>{label}</button>
+          ))}
+        </div>
+      </section>
+      <div className="space-y-2">
+        <button type="button" className="btn-primary w-full" onClick={onClose}>Listo</button>
+        <button type="button" className="w-full min-h-11 text-brand-muted" onClick={() => onChange(DEFAULT_VIEW)}>Dejarlo como al principio</button>
+      </div>
+    </div>
+  </Sheet>
+)
+
 export const CalendarScreen = () => {
-  const { data, openForm, nameOf, version } = useBaby()
+  const { data, user, openForm, nameOf, version } = useBaby()
+  const [view, setView] = useState(() => readView(user.user_id))
+  const [editing, setEditing] = useState(false)
   const [month, setMonth] = useState(() => new Date())
   const [selected, setSelected] = useState(() => dayKey())
   const [records, setRecords] = useState<{ day: string; data: DayRecords } | null>(null)
@@ -36,12 +101,34 @@ export const CalendarScreen = () => {
     return () => { active = false }
   }, [selected, version])
 
+  const days = monthDays(month)
+  const firstDay = dayKey(days[0])
+  const dayCount = days.length
+  const wantsMonth = needsMonth(view)
+  const [loaded, setLoaded] = useState<{ from: string; data: DayRecords } | null>(null)
+  const [monthFailed, setMonthFailed] = useState(false)
+  useEffect(() => {
+    if (!wantsMonth) return
+    let active = true
+    const from = parseDay(firstDay)
+    const seen = peekMonth(from)
+    if (seen) setLoaded({ from: firstDay, data: seen })
+    setMonthFailed(false)
+    fetchMonth(from, addDays(from, dayCount)).then(
+      result => { if (active) setLoaded({ from: firstDay, data: result }) },
+      () => { if (active) setMonthFailed(true) },
+    )
+    return () => { active = false }
+  }, [wantsMonth, firstDay, dayCount, version])
+
+  const changeView = (next: CalendarView) => {
+    setView(next)
+    saveView(user.user_id, next)
+  }
+
   const today = dayKey()
+  const cells = buildCells(days, view, data, wantsMonth && loaded?.from === firstDay ? loaded.data : null)
   const vaccineDay = (v: { given_on: string | null; due_on: string | null }) => v.given_on ?? v.due_on
-  const appointmentDays = new Set(data.appointments.map(a => dayKey(a.starts_at)))
-  const vaccineDays = new Set(data.vaccines.map(vaccineDay))
-  const milestoneDays = new Set(data.events.filter(e => e.kind === 'milestone').map(e => dayKey(e.started_at)))
-  const bathDays = new Set(data.events.filter(e => e.kind === 'bath').map(e => dayKey(e.started_at)))
   const illnessesOn = (key: string) => data.illnesses.filter(i => i.started_on <= key && key <= (i.ended_on ?? today))
   const move = (months: number) => setMonth(m => new Date(m.getFullYear(), m.getMonth() + months, 1))
   const upcoming = data.appointments.filter(a => new Date(a.starts_at) > new Date()).slice(0, 5)
@@ -71,32 +158,36 @@ export const CalendarScreen = () => {
         </div>
         <div className="grid grid-cols-7 gap-1 text-center">
           {WEEKDAYS.map(d => <span key={d} className="text-xs text-brand-muted" aria-hidden>{d}</span>)}
-          {monthDays(month).map(date => {
+          {days.map(date => {
             const key = dayKey(date)
-            const ill = illnessesOn(key).length > 0
-            const marks = [
-              appointmentDays.has(key) && ['cita', 'bg-brand-accent'],
-              vaccineDays.has(key) && ['vacuna', 'bg-sky-600'],
-              milestoneDays.has(key) && ['hito', 'bg-amber-500'],
-              bathDays.has(key) && ['baño', BATH_MARK],
-            ].filter(mark => mark !== false)
+            const { marks, number, numberLabel } = cells.get(key)!
+            const icons = marks.filter(id => id !== 'illness')
             return (
               <button key={key} onClick={() => setSelected(key)} aria-pressed={selected === key}
-                aria-label={[formatDay(key), ill && 'mala', ...marks.map(m => m[0])].filter(Boolean).join(', ')}
-                className={`h-11 rounded-lg flex flex-col items-center justify-center text-sm ${ill ? 'bg-red-100' : ''}
-                  ${selected === key ? 'ring-2 ring-brand-accent font-bold' : ''} ${key === today ? 'font-bold underline' : ''}
+                aria-label={[formatDay(key), ...marks.map(id => MARKS.find(mark => mark.id === id)!.one), numberLabel].filter(Boolean).join(', ')}
+                className={`min-h-12 py-1 rounded-lg flex flex-col items-center text-sm ${marks.includes('illness') ? 'bg-red-100' : ''}
+                  ${selected === key ? 'ring-2 ring-brand-accent font-bold' : ''} ${key === today ? 'font-bold' : ''}
                   ${date.getMonth() === month.getMonth() ? '' : 'opacity-40'}`}>
-                {date.getDate()}
-                <span className="flex gap-0.5 h-1.5">{marks.map(([name, color]) => <span key={name} className={`size-1.5 rounded-full ${color}`} />)}</span>
+                <span className={key === today ? 'underline' : ''}>{date.getDate()}</span>
+                {number && <span className="text-xs leading-4 font-bold text-brand-accent tabular-nums">{number}</span>}
+                <span className="flex flex-wrap justify-center gap-px">{icons.map(id => <MarkIcon key={id} id={id} size={12} />)}</span>
               </button>
             )
           })}
         </div>
-        <p className="flex flex-wrap justify-center gap-x-3 text-xs text-brand-muted mt-3">
-          {[['Cita', 'bg-brand-accent'], ['Vacuna', 'bg-sky-600'], ['Hito', 'bg-amber-500'], ['Baño', BATH_MARK], ['Mala', 'bg-red-200']].map(([label, color]) => (
-            <span key={label} className="flex items-center gap-1"><span className={`size-2 rounded-full ${color}`} />{label}</span>
+        {monthFailed && <p role="alert" className="text-sm text-red-700 text-center mt-3">No se pudieron cargar todas las marcas de este mes.</p>}
+        <p className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-brand-muted mt-3">
+          {view.number !== 'none' && (
+            <span className="flex items-center gap-1"><b className="text-brand-accent">1</b>{NUMBERS.find(number => number.id === view.number)!.label}</span>
+          )}
+          {MARKS.filter(mark => view.marks.includes(mark.id)).map(({ id, label }) => (
+            <span key={id} className="flex items-center gap-1"><MarkIcon id={id} size={12} />{label}</span>
           ))}
         </p>
+        <button className="btn-small btn-quiet flex items-center gap-2 mx-auto mt-3" onClick={() => setEditing(true)}>
+          <SlidersHorizontal size={16} /> Elegir qué se ve
+        </button>
+        {editing && <ViewSheet view={view} onChange={changeView} onClose={() => setEditing(false)} />}
       </section>
 
       <section className="card">
