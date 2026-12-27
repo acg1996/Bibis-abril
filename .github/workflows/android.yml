@@ -44,7 +44,7 @@ jobs:
   prueba:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 24
     env:
       ANDROID_AVD_HOME: ${{ github.workspace }}/avd
     strategy:
@@ -78,7 +78,7 @@ jobs:
           tail -50 emulador.txt
           exit 1
       - name: Probar
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: node android/pruebas/probar.mjs apk/pruebas.apk apk/Bibis.apk capturas
       - if: always()
         uses: actions/upload-artifact@v4

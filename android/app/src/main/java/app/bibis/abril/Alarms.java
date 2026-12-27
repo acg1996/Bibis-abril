@@ -66,6 +66,12 @@ final class Alarms {
         }
     }
 
+    /** Está a punto de sonar: una consulta sin red haría esperar a la alarma. */
+    static boolean imminent(Context context) {
+        long left = store(context).getLong("hora", 0) - System.currentTimeMillis();
+        return left > -5_000 && left < 40_000;
+    }
+
     static void test(Context context) {
         exact(context, context.getSystemService(AlarmManager.class), System.currentTimeMillis() + 10_000, ringIntent(context, TEST), true);
     }
@@ -84,7 +90,8 @@ final class Alarms {
     }
 
     private static PendingIntent ringIntent(Context context, String feeding) {
-        Intent intent = new Intent(context, AlarmReceiver.class).setAction(RING).putExtra(FEEDING, feeding);
+        Intent intent = new Intent(context, AlarmReceiver.class).setAction(RING).putExtra(FEEDING, feeding)
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND); // sin esperar a los avisos de otras apps
         // La prueba lleva otro número para no pisar la alarma de verdad.
         return PendingIntent.getBroadcast(context, feeding.equals(TEST) ? 9 : 1, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }

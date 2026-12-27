@@ -13,7 +13,18 @@ let bad = 0
 const check = (name, passed, extra = '') => { if (!passed) bad++; console.log(passed ? 'ok   ' : 'FALLO', name, passed ? '' : extra) }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1e8, timeout: 60000 })
-const shell = command => { try { return adb('shell', command) } catch (error) { return String(error.stdout ?? '') } }
+const shell = command => {
+  const start = Date.now()
+  try { return adb('shell', command) } catch (error) { return String(error.stdout ?? '') } finally {
+    // Si el simulador se atasca, los tiempos de esta prueba no valen.
+    if (Date.now() - start > 8000) console.log(`LENTO ${Date.now() - start} ms: ${command.slice(0, 60)}`)
+  }
+}
+/** Cuándo empezó a sonar según Android, sin contar lo que tarda en contestar el simulador. */
+const rangAt = () => {
+  const line = shell('logcat -d -v epoch -s Bibis').split('\n').filter(text => text.includes('Suena')).at(-1)
+  return line ? Math.round(parseFloat(line) * 1000) : 0
+}
 const shot = name => writeFileSync(`${shots}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }))
 const until = async (test, ms) => {
   for (const end = Date.now() + ms; Date.now() < end; await wait(500)) if (await test()) return true
@@ -104,7 +115,7 @@ try {
   await leave()
   check('no suena antes de hora', !ringing())
   check('1 suena', await until(sounding, 60000))
-  console.log('     retraso', deviceNow() - due, 'ms')
+  check('1 puntual', Math.abs(rangAt() - due) < 3000, rangAt() - due)
   check('1 enciende la pantalla y la enseña', await until(() => awake() && alarmScreen(), 8000))
   await wait(1500)
   shot('2_alarma')
@@ -128,10 +139,13 @@ try {
   const before = calls.length
   check('2 consulta sola, en reposo', await until(() => calls.slice(before).some(c => c.name === 'next_device_alarm'), 110000))
   check('2 suena una alarma puesta desde otro móvil', await until(sounding, 90000))
+  check('2 puntual', Math.abs(rangAt() - due) < 3000, rangAt() - due)
   next = { ...next, ring: false }
   check('2 se calla al pararla en otro dispositivo', await until(() => !ringing(), 35000))
 
   // 3. Sin alarma: solo un aviso.
+  const early = shell('logcat -d')
+  writeFileSync(`${shots}/registro_antes.txt`, early)
   check('3 abre', await openApp())
   due = deviceNow() + 12000
   next = { known: true, feeding: 'f3', due, ring: false }
