@@ -15,6 +15,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         }
         // Antes de consultar, por si no hay red: así nunca se pierde lo ya programado.
         Alarms.program(context);
+        if (Alarms.imminent(context)) return; // al sonar ya consulta por su cuenta
         PendingResult result = goAsync();
         new Thread(() -> {
             try {

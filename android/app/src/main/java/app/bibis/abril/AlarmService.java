@@ -66,6 +66,7 @@ public class AlarmService extends Service {
         else startForeground(ID, notification(this, feeding));
         if (ringing != null) return START_REDELIVER_INTENT;
         ringing = feeding;
+        Log.i("Bibis", "Suena");
         play();
         vibrator = getSystemService(Vibrator.class);
         if (vibrator != null) {
