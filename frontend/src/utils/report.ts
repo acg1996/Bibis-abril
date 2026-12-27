@@ -1,17 +1,18 @@
 import type { BabyData } from '../lib/baby'
 import { fetchAll } from '../lib/db'
-import { MILK_LABELS, type BabyEvent, type Feeding, type MilkType, type VitaminDLog } from '../types'
+import { locale, plural, t } from '../lib/i18n'
+import { DIAPER_LABELS, MILK_LABELS, type BabyEvent, type Feeding, type MilkType, type Sex, type VitaminDLog } from '../types'
 import { barChart, COLORS, decimal, growthChart, lineChart, rhythmChart, type Chart, type Series } from './charts'
 import type { Measure } from './growth'
 import {
-  addDays, dayKey, formatDate, formatDay, formatDuration, formatTime, minutesBetween, minutesWithin, parseDay, startOfDay,
+  addDays, dayKey, formatDate, formatDay, formatDuration, formatShortDate, formatTime, minutesBetween, minutesWithin, parseDay, startOfDay,
 } from './dateHelpers'
 
 export const PERIODS = [
-  { id: 'week', label: '7 días' },
-  { id: 'month', label: '30 días' },
-  { id: 'all', label: 'Todo' },
-  { id: 'custom', label: 'Fechas' },
+  { id: 'week', label: t('7 días') },
+  { id: 'month', label: t('30 días') },
+  { id: 'all', label: t('Todo') },
+  { id: 'custom', label: t('Fechas') },
 ] as const
 
 export type PeriodId = typeof PERIODS[number]['id']
@@ -128,7 +129,7 @@ function dailyAverage(days: DayStat[], metric: Metric, today: string) {
   return counted.length > 0 ? { value: sum(counted.map(metric)) / counted.length, days: counted.length } : null
 }
 
-const weekday = (date: Date) => date.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')
+const weekday = (date: Date) => date.toLocaleDateString(locale, { weekday: 'short' }).replace('.', '')
 
 interface Bucket { short: string; long: string; days: DayStat[] }
 
@@ -136,24 +137,24 @@ interface Bucket { short: string; long: string; days: DayStat[] }
 function toBuckets(days: DayStat[]): { buckets: Bucket[]; per: string } {
   if (days.length <= 31) {
     return {
-      per: 'por día',
+      per: t('por día'),
       buckets: days.map(d => ({
-        short: days.length <= 7 ? `${weekday(d.start)} ${d.start.getDate()}` : formatDate(d.start).slice(0, 5),
-        long: `${weekday(d.start)} ${formatDate(d.start).slice(0, 5)}`, days: [d],
+        short: days.length <= 7 ? `${weekday(d.start)} ${d.start.getDate()}` : formatShortDate(d.start),
+        long: `${weekday(d.start)} ${formatShortDate(d.start)}`, days: [d],
       })),
     }
   }
   const monthly = days.length > 200
   const groups = groupBy(days, d => monthly ? d.key.slice(0, 7) : dayKey(addDays(d.start, -((d.start.getDay() + 6) % 7))))
   return {
-    per: monthly ? 'media diaria de cada mes' : 'media diaria de cada semana',
+    per: monthly ? t('media diaria de cada mes') : t('media diaria de cada semana'),
     buckets: [...groups].map(([key, group]) => monthly
       ? { short: `${key.slice(5)}/${key.slice(2, 4)}`, long: `${key.slice(5)}/${key.slice(0, 4)}`, days: group }
-      : { short: formatDay(key).slice(0, 5), long: `Semana del ${formatDay(key).slice(0, 5)}`, days: group }),
+      : { short: formatShortDate(parseDay(key)), long: t('Semana del {0}', formatShortDate(parseDay(key))), days: group }),
   }
 }
 
-function buildCharts(records: Records, days: DayStat[], now: Date, birth?: string | null): Chart[] {
+function buildCharts(records: Records, days: DayStat[], now: Date, birth: string | null, sex: Sex | null): Chart[] {
   const { buckets, per } = toBuckets(days)
   const bars = (title: string, unit: string, series: (Series & { metric: Metric })[], format: (v: number) => string, whole = false) => barChart({
     title, subtitle: `${unit}, ${per}`, series, format, whole,
@@ -169,7 +170,7 @@ function buildCharts(records: Records, days: DayStat[], now: Date, birth?: strin
   const line = (title: string, unit: string, points: { at: string; value: number }[]) => points.length > 1 ? lineChart(title, unit, points) : null
   const grow = (title: string, unit: string, measure: Measure) => {
     const points = values('growth', measure)
-    return (birth ? growthChart(title, unit, measure, points, birth) : null) ?? line(title, unit, points)
+    return (birth && sex ? growthChart(title, unit, measure, points, birth, sex) : null) ?? line(title, unit, points)
   }
   const sleeps = records.events.filter(e => e.kind === 'sleep')
   const amount = (unit: string) => (v: number) => `${decimal(v, 1)}${unit}`
@@ -177,34 +178,34 @@ function buildCharts(records: Records, days: DayStat[], now: Date, birth?: strin
   return [
     rhythmChart(days.slice(-14).map(d => ({
       start: d.start, label: `${weekday(d.start)} ${d.start.getDate()}`,
-      summary: [`${d.feedings.length} ${d.feedings.length === 1 ? 'toma' : 'tomas'}`, d.diapers > 0 && `${d.diapers} ${d.diapers === 1 ? 'pañal' : 'pañales'}`,
-        d.sleep > 0 && `${formatDuration(d.sleep)} de sueño`].filter(Boolean).join(' · '),
+      summary: [plural(d.feedings.length, t('{0} toma', d.feedings.length), t('{0} tomas', d.feedings.length)), d.diapers > 0 && plural(d.diapers, t('{0} pañal', d.diapers), t('{0} pañales', d.diapers)),
+        d.sleep > 0 && t('{0} de sueño', formatDuration(d.sleep))].filter(Boolean).join(' · '),
       feedings: d.feedings.map(f => f.created_at),
       diapers: records.events.filter(e => e.kind === 'diaper' && dayKey(e.started_at) === d.key).map(e => e.started_at),
       sleeps: sleeps.filter(s => minutesWithin(s.started_at, s.ended_at, d.start, addDays(d.start, 1), now) > 0)
         .map(s => ({ from: s.started_at, to: s.ended_at ?? now.toISOString() })),
-    })), days.length > 14 ? 'Cada fila es un día, los últimos 14' : 'Cada fila es un día'),
-    bars('Leche en biberón', 'ml', MILKS.filter(m => m.type !== 'Pecho').map(m => ({ ...m, metric: d => mlOf(d.feedings, m.type) })), v => `${Math.round(v)} ml`),
-    bars('Tomas', 'Número', MILKS.map(m => ({ ...m, metric: d => d.feedings.filter(f => f.milk_type === m.type).length })), amount(''), true),
-    bars('Tiempo de pecho', 'Minutos', [{ label: 'Pecho', color: COLORS.violet, metric: d => d.nursing }], formatDuration),
+    })), days.length > 14 ? t('Cada fila es un día, los últimos 14') : t('Cada fila es un día')),
+    bars(t('Leche en biberón'), 'ml', MILKS.filter(m => m.type !== 'Pecho').map(m => ({ ...m, metric: d => mlOf(d.feedings, m.type) })), v => `${Math.round(v)} ml`),
+    bars(t('Tomas'), t('Número'), MILKS.map(m => ({ ...m, metric: d => d.feedings.filter(f => f.milk_type === m.type).length })), amount(''), true),
+    bars(t('Tiempo de pecho'), t('Minutos'), [{ label: t('Pecho'), color: COLORS.violet, metric: d => d.nursing }], formatDuration),
     barChart({
-      title: 'A qué horas come', subtitle: 'Tomas en cada hora del día, en todo el periodo', whole: true, select: 'highest', format: v => `${v} ${v === 1 ? 'toma' : 'tomas'}`,
-      series: [{ label: 'Tomas', color: COLORS.clay }],
-      buckets: byHour.map((count, hour) => ({ short: `${hour} h`, long: `De ${hour}:00 a ${hour + 1}:00`, values: [count] })),
+      title: t('A qué horas come'), subtitle: t('Tomas en cada hora del día, en todo el periodo'), whole: true, select: 'highest', format: v => plural(v, t('{0} toma', v), t('{0} tomas', v)),
+      series: [{ label: t('Tomas'), color: COLORS.clay }],
+      buckets: byHour.map((count, hour) => ({ short: `${hour} h`, long: t('De {0}:00 a {1}:00', hour, hour + 1), values: [count] })),
     }),
-    bars('Sueño', 'Horas', [
-      { label: `Noche (${NIGHT.from}-${NIGHT.to} h)`, color: COLORS.violet, metric: d => d.night / 60 },
-      { label: 'Día', color: COLORS.amber, metric: d => d.nap / 60 },
+    bars(t('Sueño'), t('Horas'), [
+      { label: t('Noche ({0}-{1} h)', NIGHT.from, NIGHT.to), color: COLORS.violet, metric: d => d.night / 60 },
+      { label: t('Día'), color: COLORS.amber, metric: d => d.nap / 60 },
     ], v => formatDuration(v * 60)),
-    bars('Pañales', 'Número', [
-      { label: 'Pis', color: COLORS.clay, metric: d => d.pee },
-      { label: 'Caca', color: COLORS.blue, metric: d => d.poop },
-      { label: 'Pis y caca', color: COLORS.green, metric: d => d.both },
+    bars(t('Pañales'), t('Número'), [
+      { label: DIAPER_LABELS.Pis, color: COLORS.clay, metric: d => d.pee },
+      { label: DIAPER_LABELS.Caca, color: COLORS.blue, metric: d => d.poop },
+      { label: DIAPER_LABELS['Pis y caca'], color: COLORS.green, metric: d => d.both },
     ], amount(''), true),
-    grow('Peso', 'kg', 'weight_kg'),
-    grow('Altura', 'cm', 'height_cm'),
-    grow('Perímetro de la cabeza', 'cm', 'head_cm'),
-    line('Temperatura', '°C', values('temperature', 'temperature')),
+    grow(t('Peso'), 'kg', 'weight_kg'),
+    grow(t('Altura'), 'cm', 'height_cm'),
+    grow(t('Perímetro de la cabeza'), 'cm', 'head_cm'),
+    line(t('Temperatura'), '°C', values('temperature', 'temperature')),
   ].filter(chart => chart !== null)
 }
 
@@ -215,28 +216,30 @@ function buildHighlights(records: Records, days: DayStat[], gaps: Map<string, nu
   if (weights.length > 1) {
     const [first, last] = [weights[0], weights[weights.length - 1]]
     const grams = Math.round((last.weight_kg! - first.weight_kg!) * 1000)
-    list.push(`Entre el ${formatDate(first.started_at)} y el ${formatDate(last.started_at)}, el peso ha pasado de ${decimal(first.weight_kg!)} a ${decimal(last.weight_kg!)} kg (${grams >= 0 ? '+' : ''}${grams} g).`)
+    list.push(t('Entre el {0} y el {1}, el peso ha pasado de {2} a {3} kg ({4}{5} g).', formatDate(first.started_at), formatDate(last.started_at), decimal(first.weight_kg!), decimal(last.weight_kg!), grams >= 0 ? '+' : '', grams))
   }
   const bestDay = days.filter(d => d.ml > 0).toSorted((a, b) => b.ml - a.ml)[0]
-  if (bestDay && days.filter(d => d.ml > 0).length > 2) list.push(`El día que más biberón tomó fue el ${formatDay(bestDay.key)}: ${bestDay.ml} ml.`)
+  if (bestDay && days.filter(d => d.ml > 0).length > 2) list.push(t('El día que más biberón tomó fue el {0}: {1} ml.', formatDay(bestDay.key), bestDay.ml))
   if (feedings.length >= 10) {
     const share = Math.round(feedings.filter(f => isNight(f.created_at)).length / feedings.length * 100)
-    list.push(`El ${share} % de las tomas son de noche, entre las ${NIGHT.from}:00 y las ${NIGHT.to}:00.`)
+    list.push(t('El {0} % de las tomas son de noche, entre las {1}:00 y las {2}:00.', share, NIGHT.from, NIGHT.to))
   }
   const longestGap = feedings.filter(f => gaps.has(f.id)).toSorted((a, b) => gaps.get(b.id)! - gaps.get(a.id)!)[0]
-  if (longestGap && gaps.size > 2) list.push(`El mayor rato entre dos tomas apuntadas fue de ${formatDuration(gaps.get(longestGap.id)!)}, hasta las ${formatTime(longestGap.created_at)} del ${formatDate(longestGap.created_at)}.`)
+  if (longestGap && gaps.size > 2) list.push(t('El mayor rato entre dos tomas apuntadas fue de {0}, hasta las {1} del {2}.', formatDuration(gaps.get(longestGap.id)!), formatTime(longestGap.created_at), formatDate(longestGap.created_at)))
   const sleeps = events.filter(e => e.kind === 'sleep' && e.ended_at)
   const length = (e: BabyEvent) => minutesBetween(e.started_at, e.ended_at!)
   const longestSleep = sleeps.toSorted((a, b) => length(b) - length(a))[0]
-  if (longestSleep) list.push(`Lo máximo que ha dormido seguido son ${formatDuration(length(longestSleep))}, desde las ${formatTime(longestSleep.started_at)} del ${formatDate(longestSleep.started_at)}.`)
+  if (longestSleep) list.push(t('Lo máximo que ha dormido seguido son {0}, desde las {1} del {2}.', formatDuration(length(longestSleep)), formatTime(longestSleep.started_at), formatDate(longestSleep.started_at)))
   const missing = days.filter(d => d.key !== today && d.vitamins.length === 0)
   if (records.vitamins.length > 0 && missing.length > 0) {
     list.push(missing.length <= 5
-      ? `Sin vitamina D apuntada: ${missing.map(d => formatDay(d.key).slice(0, 5)).join(', ')}.`
-      : `Hay ${missing.length} días sin vitamina D apuntada.`)
+      ? t('Sin vitamina D apuntada: {0}.', missing.map(d => formatShortDate(d.start)).join(', '))
+      : t('Hay {0} días sin vitamina D apuntada.', missing.length))
   }
   return list
 }
+
+const ofDays = (count: number, total: number) => plural(total, t('{0} de {1} día', count, total), t('{0} de {1} días', count, total))
 
 function buildTiles(records: Records, days: DayStat[], previous: DayStat[], gaps: Map<string, number>, today: string): Tile[] {
   const tiles: Tile[] = []
@@ -250,28 +253,28 @@ function buildTiles(records: Records, days: DayStat[], previous: DayStat[], gaps
     const same = format(Math.abs(difference)) === format(0)
     tiles.push({
       label, value: format(now.value),
-      change: !comparable ? undefined : same ? 'Igual que antes' : `${difference > 0 ? '+' : '-'}${format(Math.abs(difference))}`,
+      change: !comparable ? undefined : same ? t('Igual que antes') : `${difference > 0 ? '+' : '-'}${format(Math.abs(difference))}`,
     })
   }
-  add('Biberón al día', d => d.ml, v => `${Math.round(v)} ml`)
-  add('Tomas al día', d => d.feedings.length, v => decimal(v, 1))
-  if (gaps.size > 0) tiles.push({ label: 'Entre toma y toma', value: formatDuration(median([...gaps.values()])) })
+  add(t('Biberón al día'), d => d.ml, v => `${Math.round(v)} ml`)
+  add(t('Tomas al día'), d => d.feedings.length, v => decimal(v, 1))
+  if (gaps.size > 0) tiles.push({ label: t('Entre toma y toma'), value: formatDuration(median([...gaps.values()])) })
   const bottles = days.flatMap(d => d.feedings).filter(f => f.milk_type !== 'Pecho')
-  if (bottles.length > 0) tiles.push({ label: 'Por biberón', value: `${Math.round(mlOf(bottles) / bottles.length)} ml` })
-  add('Pecho al día', d => d.nursing, formatDuration)
-  add('Sueño al día', d => d.sleep, formatDuration)
-  add('Pañales al día', d => d.diapers, v => decimal(v, 1))
+  if (bottles.length > 0) tiles.push({ label: t('Por biberón'), value: `${Math.round(mlOf(bottles) / bottles.length)} ml` })
+  add(t('Pecho al día'), d => d.nursing, formatDuration)
+  add(t('Sueño al día'), d => d.sleep, formatDuration)
+  add(t('Pañales al día'), d => d.diapers, v => decimal(v, 1))
   const given = days.filter(d => d.vitamins.length > 0).length
-  if (given > 0) tiles.push({ label: 'Vitamina D', value: `${given} de ${days.length} ${days.length === 1 ? 'día' : 'días'}` })
+  if (given > 0) tiles.push({ label: t('Vitamina D'), value: ofDays(given, days.length) })
   const bathed = days.filter(d => d.baths > 0).length
-  if (bathed > 0) tiles.push({ label: 'Baños', value: `${bathed} de ${days.length} ${days.length === 1 ? 'día' : 'días'}` })
+  if (bathed > 0) tiles.push({ label: t('Baños'), value: ofDays(bathed, days.length) })
   const weight = records.events.findLast(e => e.kind === 'growth' && e.weight_kg !== null)
-  if (weight) tiles.push({ label: `Peso el ${formatDate(weight.started_at).slice(0, 5)}`, value: `${decimal(weight.weight_kg!)} kg` })
+  if (weight) tiles.push({ label: t('Peso el {0}', formatShortDate(weight.started_at)), value: `${decimal(weight.weight_kg!)} kg` })
   return tiles
 }
 
 /** `all` incluye también el periodo anterior, si se quiere comparar. */
-export function buildReport(all: Records, range: Range, birth?: string | null, now = new Date()): Report {
+export function buildReport(all: Records, range: Range, birth: string | null, sex: Sex | null, now = new Date()): Report {
   const today = dayKey(now)
   const to = range.to < today ? range.to : today
   const dates = [...all.feedings.map(f => f.created_at), ...all.vitamins.map(v => v.created_at), ...all.events.map(e => e.started_at)].map(d => dayKey(d)).sort()
@@ -297,11 +300,11 @@ export function buildReport(all: Records, range: Range, birth?: string | null, n
     range: { from, to }, records, days, gaps,
     tiles: buildTiles(records, days, previous, gaps, today),
     highlights: buildHighlights(records, days, gaps, today),
-    charts: buildCharts(records, days, now, birth),
+    charts: buildCharts(records, days, now, birth, sex),
   }
 }
 
-export async function loadReport(range: Range, birth?: string | null): Promise<Report> {
+export async function loadReport(range: Range, birth: string | null, sex: Sex | null): Promise<Report> {
   let from: Date | null = null
   if (range.from) {
     // El doble de días, para poder comparar con el periodo anterior.
@@ -313,7 +316,7 @@ export async function loadReport(range: Range, birth?: string | null): Promise<R
     fetchAll<VitaminDLog>('vitamin_d', 'created_at', from),
     fetchAll<BabyEvent>('events', 'started_at', from),
   ])
-  return buildReport({ feedings, vitamins: vitamins.filter(v => v.took), events }, range, birth)
+  return buildReport({ feedings, vitamins: vitamins.filter(v => v.took), events }, range, birth, sex)
 }
 
 export const illnessesIn = (data: BabyData, { from, to }: Report['range']) =>

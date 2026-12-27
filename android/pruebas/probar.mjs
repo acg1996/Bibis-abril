@@ -1,12 +1,13 @@
-// Prueba la alarma en un Android simulado, con una página y un servidor falsos: no toca los datos de Abril.
+// Prueba la alarma en un Android simulado, con una página y un servidor falsos: no toca ningún dato real.
 // Uso: node probar.mjs <apk de pruebas> <apk final> <carpeta de capturas>
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 
 const [debugApk, releaseApk, shots] = process.argv.slice(2)
-const APP = 'app.bibis.abril.pruebas'
-const CODE = 'app.bibis.abril'
+const FINAL = 'app.bibis.familias'
+const APP = `${FINAL}.pruebas`
+const CODE = 'app.bibis.abril' // el paquete de las clases
 mkdirSync(shots, { recursive: true })
 
 let bad = 0
@@ -97,17 +98,21 @@ const tap = async text => {
 try {
   adb('install', '-r', debugApk)
   shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`)
+  // Desde Android 14 este permiso lo da la persona en los ajustes.
+  shell(`appops set ${APP} SCHEDULE_EXACT_ALARM allow`)
   shell('media volume --stream 4 --set 5')
   check('abre la página', await openApp())
   await run(`BibisAndroid.look('#FDFCF0', false)`)
   await wait(500)
   shot('1_app')
+  await run(`BibisAndroid.setLanguage('es')`)
   const status = JSON.parse(await run('BibisAndroid.status()'))
   console.log('estado inicial', status)
-  check('permisos de fábrica', status.notifications && status.fullScreen && !status.linked)
+  check('permisos de fábrica', status.notifications && status.exact && status.fullScreen && !status.linked)
 
   // 1. Suena con la app cerrada, la pantalla apagada y Android en reposo.
   await run(`BibisAndroid.link('http://10.0.2.2:8099', 'clave-publica', 'clave-dispositivo', 'albert')`)
+  check('sin tienda no hay precios ni compras', await run('BibisAndroid.prices()') === '{}' && await run('BibisAndroid.purchases()') === '[]')
   check('dispositivo enlazado', await run('BibisAndroid.linkedTo()') === 'albert')
   let due = deviceNow() + 30000
   next = { known: true, feeding: 'f1', due, ring: true }
@@ -152,6 +157,19 @@ try {
   await run(`BibisAndroid.schedule('f3', ${due}, false)`)
   check('3 aviso normal', await until(() => shell('dumpsys notification --noredact').includes('¡Hora del bibi!'), 40000))
   check('3 sin sonar como alarma', !ringing())
+
+  // 3b. Otro idioma y varios bebés: el servidor dice de quién es la toma.
+  await run(`BibisAndroid.setLanguage('ca')`)
+  next = { known: true, feeding: 'f3b', due: deviceNow() + 12000, ring: true, baby: 'Ona' }
+  await run('BibisAndroid.sync()')
+  check('3b suena', await until(sounding, 40000))
+  await wait(800)
+  shot('2b_catalan')
+  check('3b dice el bebé en catalán', shell('dumpsys notification --noredact').includes('Ona: toca la presa!'))
+  check('3b se para', await tap("Aturar l(?:'|&apos;)alarma") && await until(() => !ringing(), 8000))
+  next = { known: true }
+  await run('BibisAndroid.sync()')
+  await run(`BibisAndroid.setLanguage('es')`)
 
   // 4. Con Bibis abierta: se para desde la web.
   due = deviceNow() + 8000
@@ -207,12 +225,12 @@ try {
   check('9 avisa al servidor', await until(() => calls.some(c => c.name === 'unlink_alarm_device'), 8000))
   check('9 sin alarmas', !planned() && await run('BibisAndroid.linkedTo()') === '')
 
-  // 10. La app final abre la web publicada (sin entrar).
+  // 10. La app final arranca. Mientras no haya dominio, dice que falta conexión.
   adb('install', '-r', releaseApk)
-  shell(`pm grant ${CODE} android.permission.POST_NOTIFICATIONS`)
-  shell(`am start -n ${CODE}/${CODE}.MainActivity`)
+  shell(`pm grant ${FINAL} android.permission.POST_NOTIFICATIONS`)
+  shell(`am start -n ${FINAL}/${CODE}.MainActivity`)
   await wait(20000)
-  check('10 app final en pantalla', new RegExp(`ResumedActivity.*${CODE}/`).test(shell('dumpsys activity activities')))
+  check('10 app final en pantalla', new RegExp(`ResumedActivity.*${FINAL}/`).test(shell('dumpsys activity activities')))
   shot('5_final')
 } catch (error) {
   bad++

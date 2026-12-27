@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { language, t } from './i18n'
 import { supabase } from './supabase'
 
 export type PushStatus = 'loading' | 'unsupported' | 'denied' | 'off' | 'on'
@@ -38,7 +39,7 @@ async function subscribe() {
 
   const { endpoint, keys } = subscription.toJSON()
   const { error: saveError } = await supabase.rpc('save_push_subscription', {
-    p_endpoint: endpoint, p_p256dh: keys?.p256dh, p_auth: keys?.auth,
+    p_endpoint: endpoint, p_p256dh: keys?.p256dh, p_auth: keys?.auth, p_language: language,
   })
   if (saveError) throw saveError
 }
@@ -77,22 +78,22 @@ export function usePush() {
 
   const enable = useCallback(async () => {
     if (!isSupported()) {
-      setMessage('En iPhone, añade Bibis a la pantalla de inicio y ábrela desde su icono.')
+      setMessage(t('En iPhone, añade Bibis a la pantalla de inicio y ábrela desde su icono.'))
       return
     }
     try {
       const permission = await Notification.requestPermission()
       if (permission !== 'granted') {
         setStatus(permission === 'denied' ? 'denied' : 'off')
-        setMessage('Permite las notificaciones de Bibis en los ajustes del dispositivo.')
+        setMessage(t('Permite las notificaciones de Bibis en los ajustes del dispositivo.'))
         return
       }
       await subscribe()
       setStatus('on')
-      setMessage('Avisos activados, también con Bibis cerrada.')
+      setMessage(t('Avisos activados, también con Bibis cerrada.'))
     } catch (error) {
       console.error('Error al activar avisos:', error)
-      setMessage('No se pudieron activar los avisos. Inténtalo de nuevo.')
+      setMessage(t('No se pudieron activar los avisos. Inténtalo de nuevo.'))
     }
   }, [])
 
@@ -100,15 +101,15 @@ export function usePush() {
     try {
       await unsubscribePush()
       setStatus('off')
-      setMessage('Avisos desactivados en este dispositivo.')
+      setMessage(t('Avisos desactivados en este dispositivo.'))
     } catch {
-      setMessage('No se pudieron desactivar los avisos.')
+      setMessage(t('No se pudieron desactivar los avisos.'))
     }
   }, [])
 
   const test = useCallback(async () => {
     const { error } = await supabase.rpc('send_test_push')
-    setMessage(error ? 'No se pudo enviar la prueba.' : 'Prueba enviada: debería llegar en unos segundos.')
+    setMessage(error ? t('No se pudo enviar la prueba.') : t('Prueba enviada: debería llegar en unos segundos.'))
   }, [])
 
   return { status, message, enable, disable, test }

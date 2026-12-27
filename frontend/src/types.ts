@@ -1,3 +1,4 @@
+import { t } from './lib/i18n'
 export type MilkType = 'Materna' | 'Formula' | 'Mezcla' | 'Pecho'
 
 export interface Feeding {
@@ -88,8 +89,11 @@ export interface ShoppingItem {
   done: boolean
 }
 
+export type Sex = 'f' | 'm'
+
 export interface BabyProfile {
-  id: number
+  id: string
+  sex: Sex | null
   birth_date: string | null
   blood_type: string | null
   allergies: string | null
@@ -98,10 +102,11 @@ export interface BabyProfile {
 }
 
 export interface AppSettings {
-  id: number
-  baby_name: string | null
-  interval_minutes: number | null
-  last_backup_at?: string | null
+  id: string
+  name: string
+  interval_minutes: number
+  last_backup_at: string | null
+  created_at: string
 }
 
 export interface Parent {
@@ -118,9 +123,13 @@ export interface Alarm {
 
 export const DEFAULT_INTERVAL_MINUTES = 120
 
+/** En la base de datos va siempre en castellano; se traduce al enseñarlo. */
+export const DIAPER_LABELS: Record<string, string> = { Pis: t('Pis'), Caca: t('Caca'), 'Pis y caca': t('Pis y caca') }
+export const SIDE_LABELS: Record<string, string> = { Izquierdo: t('Izquierdo'), Derecho: t('Derecho'), Ambos: t('Ambos') }
+
 export const MILK_LABELS: Record<MilkType, string> = {
-  Materna: 'Materna',
-  Formula: 'Fórmula',
-  Mezcla: 'Mezcla',
-  Pecho: 'Pecho',
+  Materna: t('Materna'),
+  Formula: t('Fórmula'),
+  Mezcla: t('Mezcla'),
+  Pecho: t('Pecho'),
 }

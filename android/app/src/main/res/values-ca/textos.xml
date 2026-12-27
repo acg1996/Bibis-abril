@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="canal_alarma">Alarma de la presa</string>
+    <string name="canal_avisos">Avisos de la presa</string>
+    <string name="aviso_titulo">Hora del bibi!</string>
+    <string name="aviso_texto">Ja toca la pròxima presa.</string>
+    <string name="aviso_texto_bebe">%1$s: ja toca la pròxima presa.</string>
+    <string name="alarma_titulo">Toca la presa!</string>
+    <string name="alarma_titulo_bebe">%1$s: toca la presa!</string>
+    <string name="alarma_prueba">Prova de l\'alarma</string>
+    <string name="alarma_abrir">Toca per obrir</string>
+    <string name="alarma_parar">Aturar l\'alarma</string>
+    <string name="navegador_antiguo">El navegador intern d\'aquest dispositiu és antic i Bibis no es veuria bé.</string>
+    <string name="navegador_actualizar">Actualitzar «Android System WebView»</string>
+    <string name="sin_conexion">Bibis necessita connexió la primera vegada.</string>
+    <string name="reintentar">Tornar-ho a provar</string>
+    <string name="no_guardado">No s\'ha desat.</string>
+    <string name="guardado">Desat: %1$s</string>
+    <string name="guardado_error">No s\'ha pogut desar el fitxer.</string>
+    <string name="sin_app">No hi ha cap app per obrir-ho.</string>
+    <string name="compra_error">No s\'ha pogut obrir la compra. Torna-ho a provar més tard.</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="canal_alarma">Alarma de la toma</string>
+    <string name="canal_avisos">Avisos de la toma</string>
+    <string name="aviso_titulo">¡Hora del bibi!</string>
+    <string name="aviso_texto">Ya toca la próxima toma.</string>
+    <string name="aviso_texto_bebe">%1$s: ya toca la próxima toma.</string>
+    <string name="alarma_titulo">¡Toca la toma!</string>
+    <string name="alarma_titulo_bebe">%1$s: ¡toca la toma!</string>
+    <string name="alarma_prueba">Prueba de la alarma</string>
+    <string name="alarma_abrir">Toca para abrir</string>
+    <string name="alarma_parar">Parar alarma</string>
+    <string name="navegador_antiguo">El navegador interno de este dispositivo es antiguo y Bibis no se vería bien.</string>
+    <string name="navegador_actualizar">Actualizar «Android System WebView»</string>
+    <string name="sin_conexion">Bibis necesita conexión la primera vez.</string>
+    <string name="reintentar">Reintentar</string>
+    <string name="no_guardado">No se ha guardado.</string>
+    <string name="guardado">Guardado: %1$s</string>
+    <string name="guardado_error">No se pudo guardar el archivo.</string>
+    <string name="sin_app">No hay ninguna app para abrirlo.</string>
+    <string name="compra_error">No se pudo abrir la compra. Inténtalo de nuevo más tarde.</string>
+</resources>

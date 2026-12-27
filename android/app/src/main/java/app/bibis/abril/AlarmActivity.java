@@ -1,6 +1,7 @@
 package app.bibis.abril;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -19,8 +20,10 @@ import java.lang.ref.WeakReference;
 public class AlarmActivity extends Activity {
     private static WeakReference<AlarmActivity> open = new WeakReference<>(null);
 
-    static String title(String feeding) {
-        return feeding.equals(Alarms.TEST) ? "Prueba de la alarma" : "¡Toca la toma!";
+    static String title(Context context, String feeding) {
+        if (feeding.equals(Alarms.TEST)) return Texts.get(context, R.string.alarma_prueba);
+        String baby = Alarms.baby(context);
+        return baby.isEmpty() ? Texts.get(context, R.string.alarma_titulo) : Texts.get(context, R.string.alarma_titulo_bebe, baby);
     }
 
     /** Ya no suena: se cierra sola. */
@@ -54,7 +57,7 @@ public class AlarmActivity extends Activity {
         box.addView(clock);
 
         TextView title = new TextView(this);
-        title.setText(title(feeding));
+        title.setText(title(this, feeding));
         title.setTextSize(32);
         title.setTextColor(Color.WHITE);
         title.setGravity(Gravity.CENTER);
@@ -65,7 +68,7 @@ public class AlarmActivity extends Activity {
         shape.setColor(Color.WHITE);
         shape.setCornerRadius(20 * dp);
         Button stop = new Button(this);
-        stop.setText("Parar alarma");
+        stop.setText(Texts.get(this, R.string.alarma_parar));
         stop.setAllCaps(false);
         stop.setTextSize(26);
         stop.setTextColor(accent);

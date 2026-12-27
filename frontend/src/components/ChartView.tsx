@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CHART_WIDTH, COLORS, CURVE, GRID, SLEEP_BAND, TEXT_SIZE, type Chart, type Shape } from '../utils/charts'
+import { t } from '../lib/i18n'
 
 /** Los colores del PDF, cambiados por los de pantalla, que se adaptan al modo oscuro. */
 const SCREEN: Record<string, string> = {
@@ -46,7 +47,7 @@ export const ChartView = ({ chart, table = true }: { chart: Chart; table?: boole
         <strong className="block first-letter:uppercase">{hit.label}</strong>
         <span className="text-brand-muted">{hit.text}</span>
       </figcaption>
-      <svg viewBox={`0 0 ${CHART_WIDTH} ${height}`} className="w-full touch-pan-y" role="img" tabIndex={0} aria-label={`Gráfica: ${chart.title}`}
+      <svg viewBox={`0 0 ${CHART_WIDTH} ${height}`} className="w-full touch-pan-y" role="img" tabIndex={0} aria-label={t('Gráfica: {0}', chart.title)}
         onPointerDown={pick} onPointerMove={pick} onKeyDown={move}>
         {axis === 'x'
           ? <rect x={hit.from} width={hit.to - hit.from} y={12} height={height - 32} fill="var(--color-brand-secondary)" fillOpacity="0.6" />
@@ -60,7 +61,7 @@ export const ChartView = ({ chart, table = true }: { chart: Chart; table?: boole
       )}
       {table && (
         <details className="mt-3">
-          <summary className="text-sm text-brand-muted cursor-pointer">Ver datos</summary>
+          <summary className="text-sm text-brand-muted cursor-pointer">{t('Ver datos')}</summary>
           <div className="overflow-x-auto mt-2">
             <table className="w-full text-xs text-left">
               <thead><tr>{chart.table.head.map((h, i) => <th key={i} className="py-1 pr-3">{h}</th>)}</tr></thead>

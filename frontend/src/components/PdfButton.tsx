@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Download, Share2 } from 'lucide-react'
 import { android, saveInAndroid } from '../lib/android'
+import { t } from '../lib/i18n'
 
 const canShare = (file: File) => Boolean(navigator.canShare?.({ files: [file] }))
 
@@ -29,7 +30,7 @@ interface Props {
 }
 
 /** Genera un archivo (PDF o copia), lo descarga y, si el móvil lo permite, ofrece compartirlo. */
-export const PdfButton = ({ create, label = 'Descargar PDF', what = 'el PDF', done = 'PDF generado', secondary, onSaved }: Props) => {
+export const PdfButton = ({ create, label = t('Descargar PDF'), what = t('el PDF'), done = t('PDF generado'), secondary, onSaved }: Props) => {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -48,7 +49,7 @@ export const PdfButton = ({ create, label = 'Descargar PDF', what = 'el PDF', do
       }
     } catch (err) {
       console.error('Error al generar el archivo:', err)
-      setError(`No se pudo generar ${what}. Comprueba la conexión e inténtalo de nuevo.`)
+      setError(t('No se pudo generar {0}. Comprueba la conexión e inténtalo de nuevo.', what))
     } finally {
       setLoading(false)
     }
@@ -60,19 +61,19 @@ export const PdfButton = ({ create, label = 'Descargar PDF', what = 'el PDF', do
       await navigator.share({ files: [file], title: file.name })
       onSaved?.()
     } catch (err) {
-      if ((err as Error).name !== 'AbortError') setError(`No se pudo compartir ${what}.`)
+      if ((err as Error).name !== 'AbortError') setError(t('No se pudo compartir {0}.', what))
     }
   }
 
   return (
     <div className="space-y-3">
       <button onClick={() => void handleDownload()} disabled={loading} className={`${secondary ? 'btn-secondary' : 'btn-primary'} w-full flex items-center justify-center gap-2`}>
-        <Download size={18} /> {loading ? 'Preparando...' : label}
+        <Download size={18} /> {loading ? t('Preparando...') : label}
       </button>
       {file && <p role="status" className="p-3 bg-green-100 text-green-800 rounded-lg text-sm break-words">{done}: {file.name}</p>}
       {file && canShare(file) && (
         <button onClick={() => void handleShare()} className="btn-secondary w-full flex items-center justify-center gap-2">
-          <Share2 size={18} /> Guardar o compartir
+          <Share2 size={18} /> {t('Guardar o compartir')}
         </button>
       )}
       {error && <p role="alert" className="p-3 bg-red-50 text-red-700 rounded-lg text-sm">{error}</p>}

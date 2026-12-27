@@ -1,21 +1,24 @@
 import { android } from './android'
+import { t } from './i18n'
 
 /** Colores y modo claro u oscuro. Se guarda en cada móvil; index.html lo aplica antes de pintar. */
 
 export const PALETTES = [
-  { id: 'terracota', label: 'Terracota' },
-  { id: 'salvia', label: 'Salvia' },
-  { id: 'cielo', label: 'Cielo' },
-  { id: 'lavanda', label: 'Lavanda' },
-  { id: 'rosa', label: 'Rosa' },
-  { id: 'grafito', label: 'Grafito' },
+  { id: 'terracota', label: t('Terracota') },
+  { id: 'salvia', label: t('Salvia') },
+  { id: 'cielo', label: t('Cielo') },
+  { id: 'lavanda', label: t('Lavanda') },
+  { id: 'rosa', label: t('Rosa') },
+  { id: 'grafito', label: t('Grafito') },
 ] as const
 
 export const MODES = [
-  { id: 'auto', label: 'Como el móvil' },
-  { id: 'light', label: 'Claro' },
-  { id: 'dark', label: 'Oscuro' },
+  { id: 'auto', label: t('Como el móvil') },
+  { id: 'light', label: t('Claro') },
+  { id: 'dark', label: t('Oscuro') },
 ] as const
+
+export const DEFAULT_PALETTE = 'terracota'
 
 export interface Appearance {
   palette: typeof PALETTES[number]['id']
@@ -31,7 +34,7 @@ export function readAppearance(): Appearance {
     saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Appearance> | null
   } catch { /* se usa el de siempre */ }
   return {
-    palette: PALETTES.find(p => p.id === saved?.palette)?.id ?? 'terracota',
+    palette: PALETTES.find(p => p.id === saved?.palette)?.id ?? DEFAULT_PALETTE,
     mode: MODES.find(m => m.id === saved?.mode)?.id ?? 'auto',
   }
 }

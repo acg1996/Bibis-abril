@@ -10,11 +10,13 @@ import {
   buildCells, DEFAULT_VIEW, MARKS, needsMonth, NUMBERS, readView, saveView, type CalendarView, type MarkId,
 } from '../lib/calendarView'
 import { fetchDay, fetchMonth, peekMonth, type DayRecords } from '../lib/db'
+import { locale, t } from '../lib/i18n'
 import { toEntries } from '../lib/describe'
 import type { Appointment } from '../types'
 import { addDays, dayKey, formatDay, formatTime, formatWhen, parseDay } from '../utils/dateHelpers'
 
-const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
+// El 1 de enero de 2024 fue lunes.
+const WEEKDAYS = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'narrow' }))
 
 const LOOK: Record<Exclude<MarkId, 'illness'>, { icon: LucideIcon; tone: string }> = {
   appointment: { icon: CalendarDays, tone: 'text-brand-accent' },
@@ -48,11 +50,11 @@ const monthDays = (month: Date) => {
 }
 
 const ViewSheet = ({ view, onChange, onClose }: { view: CalendarView; onChange: (view: CalendarView) => void; onClose: () => void }) => (
-  <Sheet title="Qué se ve en el calendario" onClose={onClose}>
+  <Sheet title={t('Qué se ve en el calendario')} onClose={onClose}>
     <div className="space-y-6">
       <section>
-        <h3 className="font-bold mb-1">Marcas en cada día</h3>
-        <p className="text-sm text-brand-muted mb-3">Toca para ponerlas o quitarlas.</p>
+        <h3 className="font-bold mb-1">{t('Marcas en cada día')}</h3>
+        <p className="text-sm text-brand-muted mb-3">{t('Toca para ponerlas o quitarlas.')}</p>
         <div className="flex flex-wrap gap-2">
           {MARKS.map(({ id, label }) => {
             const on = view.marks.includes(id)
@@ -66,8 +68,8 @@ const ViewSheet = ({ view, onChange, onClose }: { view: CalendarView; onChange: 
         </div>
       </section>
       <section>
-        <h3 className="font-bold mb-1">Número debajo de cada día</h3>
-        <p className="text-sm text-brand-muted mb-3">El total del día de lo que elijas.</p>
+        <h3 className="font-bold mb-1">{t('Número debajo de cada día')}</h3>
+        <p className="text-sm text-brand-muted mb-3">{t('El total del día de lo que elijas.')}</p>
         <div className="flex flex-wrap gap-2">
           {NUMBERS.map(({ id, label }) => (
             <button key={id} type="button" aria-pressed={view.number === id} className={`chip ${view.number === id ? 'selected' : ''}`}
@@ -76,15 +78,15 @@ const ViewSheet = ({ view, onChange, onClose }: { view: CalendarView; onChange: 
         </div>
       </section>
       <div className="space-y-2">
-        <button type="button" className="btn-primary w-full" onClick={onClose}>Listo</button>
-        <button type="button" className="w-full min-h-11 text-brand-muted" onClick={() => onChange(DEFAULT_VIEW)}>Dejarlo como al principio</button>
+        <button type="button" className="btn-primary w-full" onClick={onClose}>{t('Listo')}</button>
+        <button type="button" className="w-full min-h-11 text-brand-muted" onClick={() => onChange(DEFAULT_VIEW)}>{t('Dejarlo como al principio')}</button>
       </div>
     </div>
   </Sheet>
 )
 
 export const CalendarScreen = () => {
-  const { data, user, openForm, nameOf, version } = useBaby()
+  const { data, user, plus, openForm, openPlus, nameOf, version } = useBaby()
   const [view, setView] = useState(() => readView(user.user_id))
   const [editing, setEditing] = useState(false)
   const [month, setMonth] = useState(() => new Date())
@@ -141,8 +143,8 @@ export const CalendarScreen = () => {
         <span className="flex-1 min-w-0">
           <span className="block font-bold">{a.title}</span>
           <span className="block text-sm text-brand-muted">{[when, a.place, nameOf(a.parent_id)].filter(Boolean).join(' · ')}</span>
-          {a.questions && <span className="block text-sm whitespace-pre-line mt-1">Preguntas:{'\n'}{a.questions}</span>}
-          {a.outcome && <span className="block text-sm whitespace-pre-line mt-1">Nos dijeron:{'\n'}{a.outcome}</span>}
+          {a.questions && <span className="block text-sm whitespace-pre-line mt-1">{t('Preguntas:')}{'\n'}{a.questions}</span>}
+          {a.outcome && <span className="block text-sm whitespace-pre-line mt-1">{t('Nos dijeron:')}{'\n'}{a.outcome}</span>}
         </span>
       </button>
     </li>
@@ -152,12 +154,12 @@ export const CalendarScreen = () => {
     <div className="p-4 max-w-md mx-auto space-y-5">
       <section className="card p-4">
         <div className="flex items-center justify-between mb-3">
-          <button className="p-2" aria-label="Mes anterior" onClick={() => move(-1)}><ChevronLeft /></button>
-          <h1 className="text-xl font-bold first-letter:uppercase">{month.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</h1>
-          <button className="p-2" aria-label="Mes siguiente" onClick={() => move(1)}><ChevronRight /></button>
+          <button className="p-2" aria-label={t('Mes anterior')} onClick={() => move(-1)}><ChevronLeft /></button>
+          <h1 className="text-xl font-bold first-letter:uppercase">{month.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</h1>
+          <button className="p-2" aria-label={t('Mes siguiente')} onClick={() => move(1)}><ChevronRight /></button>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center">
-          {WEEKDAYS.map(d => <span key={d} className="text-xs text-brand-muted" aria-hidden>{d}</span>)}
+          {WEEKDAYS.map((d, i) => <span key={i} className="text-xs text-brand-muted" aria-hidden>{d}</span>)}
           {days.map(date => {
             const key = dayKey(date)
             const { marks, number, numberLabel } = cells.get(key)!
@@ -175,7 +177,7 @@ export const CalendarScreen = () => {
             )
           })}
         </div>
-        {monthFailed && <p role="alert" className="text-sm text-red-700 text-center mt-3">No se pudieron cargar todas las marcas de este mes.</p>}
+        {monthFailed && <p role="alert" className="text-sm text-red-700 text-center mt-3">{t('No se pudieron cargar todas las marcas de este mes.')}</p>}
         <p className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-brand-muted mt-3">
           {view.number !== 'none' && (
             <span className="flex items-center gap-1"><b className="text-brand-accent">1</b>{NUMBERS.find(number => number.id === view.number)!.label}</span>
@@ -184,42 +186,42 @@ export const CalendarScreen = () => {
             <span key={id} className="flex items-center gap-1"><MarkIcon id={id} size={12} />{label}</span>
           ))}
         </p>
-        <button className="btn-small btn-quiet flex items-center gap-2 mx-auto mt-3" onClick={() => setEditing(true)}>
-          <SlidersHorizontal size={16} /> Elegir qué se ve
+        <button className="btn-small btn-quiet flex items-center gap-2 mx-auto mt-3" onClick={() => plus ? setEditing(true) : openPlus('personal')}>
+          <SlidersHorizontal size={16} /> {t('Elegir qué se ve')}
         </button>
         {editing && <ViewSheet view={view} onChange={changeView} onClose={() => setEditing(false)} />}
       </section>
 
       <section className="card">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold">{selected === today ? 'Hoy' : formatDay(selected)}</h2>
+          <h2 className="text-lg font-bold">{selected === today ? t('Hoy') : formatDay(selected)}</h2>
           <button className="btn-small btn-quiet flex items-center gap-1" onClick={() => openForm({ entity: 'appointment', defaults: { starts_at: `${selected}T10:00` } })}>
-            <Plus size={16} /> Cita
+            <Plus size={16} /> {t('Cita')}
           </button>
         </div>
         <ul className="space-y-2 mb-2">
           {illnessesOn(selected).map(i => (
-            <li key={i.id} className="row row-alert"><HeartPulse size={20} className="text-red-600" /><span className="font-bold">Mala: {i.title}</span></li>
+            <li key={i.id} className="row row-alert"><HeartPulse size={20} className="text-red-600" /><span className="font-bold">{t('Enfermedad: {0}', i.title)}</span></li>
           ))}
           {data.appointments.filter(a => dayKey(a.starts_at) === selected).map(a => appointmentRow(a, formatTime(a.starts_at)))}
           {data.vaccines.filter(v => vaccineDay(v) === selected).map(v => (
             <li key={v.id}>
               <button className="row" onClick={() => openForm({ entity: 'vaccine', record: { ...v } })}>
                 <Syringe size={20} className="text-sky-600" /><span className="font-bold">{v.name}</span>
-                <span className="text-sm text-brand-muted">{v.given_on ? 'Puesta' : 'Pendiente'}</span>
+                <span className="text-sm text-brand-muted">{v.given_on ? t('Puesta') : t('Pendiente')}</span>
               </button>
             </li>
           ))}
         </ul>
-        {failed && <p role="alert" className="text-sm text-red-700">No se pudo cargar este día.</p>}
-        {selected <= today && shown && <Timeline entries={toEntries(shown, data.medications)} empty="No hay nada más apuntado este día." />}
+        {failed && <p role="alert" className="text-sm text-red-700">{t('No se pudo cargar este día.')}</p>}
+        {selected <= today && shown && <Timeline entries={toEntries(shown, data.medications)} empty={t('No hay nada más apuntado este día.')} />}
       </section>
 
       <section className="card">
-        <h2 className="text-lg font-bold mb-3">Próximas citas</h2>
+        <h2 className="text-lg font-bold mb-3">{t('Próximas citas')}</h2>
         {upcoming.length > 0
           ? <ul className="space-y-2">{upcoming.map(a => appointmentRow(a, formatWhen(a.starts_at)))}</ul>
-          : <p className="text-brand-muted">No hay citas pendientes.</p>}
+          : <p className="text-brand-muted">{t('No hay citas pendientes.')}</p>}
       </section>
     </div>
   )

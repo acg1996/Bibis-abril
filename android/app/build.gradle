@@ -4,18 +4,22 @@ def keyFile = System.getenv('BIBIS_KEYSTORE')
 
 android {
     namespace 'app.bibis.abril'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
-        applicationId 'app.bibis.abril'
+        // Otra app distinta de la familiar: se pueden tener las dos. Al subirla a Google Play ya no se podrá cambiar.
+        applicationId 'app.bibis.familias'
         minSdk 26
-        targetSdk 35
+        targetSdk 36
         versionCode 1
         versionName '1.0'
         // La app enseña la web publicada: al publicar una versión nueva, esta se actualiza sola.
-        buildConfigField 'String', 'URL', "\"${findProperty('bibisUrl') ?: 'https://acg1996.github.io/Bibis-abril/'}\""
+        // Aún no hay dominio: se indica con -PbibisUrl=https://...
+        buildConfigField 'String', 'URL', "\"${findProperty('bibisUrl') ?: 'https://bibis.example/'}\""
     }
     buildFeatures { buildConfig true }
+    // El idioma se elige dentro de Bibis: Google Play no debe quitar los que no usa el dispositivo.
+    bundle { language { enableSplit = false } }
     signingConfigs {
         if (keyFile) bibis {
             storeFile file(keyFile)
@@ -34,4 +38,8 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation 'com.android.billingclient:billing:9.2.1'
 }

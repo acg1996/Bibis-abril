@@ -1,20 +1,20 @@
 import { useState } from 'react'
 import { Archive } from 'lucide-react'
-import { createBackup, findMissing, markBackup, readBackup, restoreMissing } from '../lib/backup'
+import { createBackup, findMissing, markBackup, otherBabyOf, readBackup, restoreMissing } from '../lib/backup'
 import { useBaby } from '../lib/baby'
 import { formatWhen } from '../utils/dateHelpers'
 import { PdfButton } from './PdfButton'
+import { t } from '../lib/i18n'
 
 export const BackupSettings = () => {
-  const { data, parents, refresh } = useBaby()
+  const { data, family, parents, plus, refresh } = useBaby()
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
-  const last = data.settings?.last_backup_at
+  const last = data.settings.last_backup_at
 
   const saved = async () => {
-    if (!data.settings) return
     try {
-      await markBackup(data.settings.id)
+      await markBackup()
       await refresh()
     } catch (error) {
       // La copia ya está hecha: solo falla el recordatorio.
@@ -24,29 +24,34 @@ export const BackupSettings = () => {
 
   const restore = async (file: File) => {
     setMessage(null)
-    setBusy('Comparando la copia...')
+    setBusy(t('Comparando la copia...'))
     try {
       const backup = await readBackup(file).catch(() => null)
       if (!backup) {
-        setMessage({ ok: false, text: 'Ese archivo no es una copia de Bibis.' })
+        setMessage({ ok: false, text: t('Ese archivo no es una copia de Bibis.') })
+        return
+      }
+      const other = otherBabyOf(backup, family.babies)
+      if (other) {
+        setMessage({ ok: false, text: t('Esa copia es de {0}. Cámbiate a ese bebé y vuelve a intentarlo.', other.name) })
         return
       }
       const missing = await findMissing(backup)
       if (missing.total === 0) {
-        setMessage({ ok: true, text: 'No falta nada: todo lo de esa copia ya está en Bibis.' })
+        setMessage({ ok: true, text: t('No falta nada: todo lo de esa copia ya está en Bibis.') })
         return
       }
-      if (!window.confirm(`Copia del ${formatWhen(backup.created_at)}.\n\nSe añadirá lo que falta: ${missing.summary}.\n\n` +
-        'Lo que ya existe no cambia, pero volverá lo que hayáis borrado después de esa copia. ¿Restaurar?')) return
-      setBusy('Restaurando, no cierres Bibis...')
+      if (!window.confirm(t('Copia del {0}.', formatWhen(backup.created_at)) + '\n\n' + t('Se añadirá lo que falta: {0}.', missing.summary) + '\n\n' +
+        t('Lo que ya existe no cambia, pero volverá lo que hayáis borrado después de esa copia. ¿Restaurar?'))) return
+      setBusy(t('Restaurando, no cierres Bibis...'))
       const { restored, failed } = await restoreMissing(backup, missing, parents)
       await refresh()
       setMessage(failed === 0
-        ? { ok: true, text: `Restaurado: ${restored} registros.` }
-        : { ok: false, text: `Se han restaurado ${restored} registros, pero ${failed} elementos no se han podido recuperar.` })
+        ? { ok: true, text: t('Restaurado: {0} registros.', restored) }
+        : { ok: false, text: t('Se han restaurado {0} registros, pero {1} elementos no se han podido recuperar.', restored, failed) + (plus ? '' : ' ' + t('Los de Salud, los hitos y la compra necesitan Bibis Plus.')) })
     } catch (error) {
       console.error('Error al restaurar:', error)
-      setMessage({ ok: false, text: 'No se pudo terminar. Comprueba la conexión y repítelo: no se duplicará nada.' })
+      setMessage({ ok: false, text: t('No se pudo terminar. Comprueba la conexión y repítelo: no se duplicará nada.') })
     } finally {
       setBusy('')
     }
@@ -54,14 +59,14 @@ export const BackupSettings = () => {
 
   return (
     <section className="card space-y-4">
-      <h2 className="text-xl font-bold text-brand-text flex items-center gap-2"><Archive size={20} /> Copia de seguridad</h2>
+      <h2 className="text-xl font-bold text-brand-text flex items-center gap-2"><Archive size={20} /> {t('Copia de seguridad')}</h2>
       <p className="text-sm text-brand-muted">
-        Un archivo con todos los registros y las fotos. Guárdalo en iCloud o en el ordenador: lleva datos de salud, no lo compartas.
+        {t('Un archivo con todos los registros y las fotos. Guárdalo en iCloud o en el ordenador: lleva datos de salud, no lo compartas.')}
       </p>
-      <p className="text-sm font-medium">{last ? `Última copia: ${formatWhen(last)}` : 'Aún no hay ninguna copia.'}</p>
-      <PdfButton label="Hacer una copia" what="la copia" done="Copia lista" create={() => createBackup(parents)} onSaved={() => void saved()} />
+      <p className="text-sm font-medium">{last ? t('Última copia: {0}', formatWhen(last)) : t('Aún no hay ninguna copia.')}</p>
+      <PdfButton label={t('Hacer una copia')} what={t('la copia')} done={t('Copia lista')} create={() => createBackup(parents)} onSaved={() => void saved()} />
       <label className={`btn-secondary w-full block text-center cursor-pointer ${busy ? 'opacity-50' : ''}`}>
-        {busy || 'Restaurar una copia'}
+        {busy || t('Restaurar una copia')}
         <input id="restaurar-copia" type="file" accept=".json,application/json" className="sr-only" disabled={Boolean(busy)}
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void restore(file) }} />
       </label>

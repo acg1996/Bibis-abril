@@ -33,11 +33,13 @@ final class Server {
             if (!key.equals(saved.getString("clave", null))) return;
             if (!answer.optBoolean("known")) {
                 saved.edit().remove("clave").remove("usuario").apply();
-            } else if (answer.has("feeding")) {
+            } else if (answer.isNull("feeding")) {
+                Alarms.set(context, "", 0, false, "");
+            } else {
                 String feeding = answer.getString("feeding");
                 long due = answer.getLong("due");
                 Alarms.allowAgain(context, feeding, due);
-                Alarms.set(context, feeding, due, answer.getBoolean("ring"));
+                Alarms.set(context, feeding, due, answer.getBoolean("ring"), answer.isNull("baby") ? "" : answer.getString("baby"));
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();

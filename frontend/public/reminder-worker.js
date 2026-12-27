@@ -58,8 +58,8 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let message = {}
   try { message = event.data.json() } catch { /* aviso sin contenido */ }
-  event.waitUntil(self.registration.showNotification(message.title || '¡Hora del bibi!', {
-    body: message.body || 'Ya toca la próxima toma.',
+  event.waitUntil(self.registration.showNotification(message.title || 'Bibis', {
+    body: message.body || '',
     icon: 'icon-192.png',
     tag: message.tag || 'bibis-next-feeding',
     renotify: true,

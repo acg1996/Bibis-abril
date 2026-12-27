@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { DEFAULT_INTERVAL_MINUTES, type Alarm, type Feeding } from '../types'
 import { android } from './android'
-import { cached, canTry, getPending, limit, readCache, withPending } from './offline'
+import { cached, canTry, currentBaby, getPending, limit, readCache, withPending } from './offline'
 import { supabase } from './supabase'
+import { t } from './i18n'
 
 const CHECK_MS = 5000 // comprobación local, sin red
 const RING_LIMIT_MS = 30 * 60000
@@ -21,7 +22,7 @@ type LastFeeding = Feeding & { alarms?: Alarm[] }
 /** Se piden varias por si, sin conexión, se borra la última. */
 async function queryLastFeedings(): Promise<LastFeeding[]> {
   const { data, error } = await supabase.from('feedings')
-    .select('*,alarms(id,for_user,created_by,acknowledged_at)')
+    .select('*,alarms(id,for_user,created_by,acknowledged_at)').eq('baby_id', currentBaby())
     .order('created_at', { ascending: false }).limit(5)
   if (error) throw error
   return data as LastFeeding[]
@@ -47,7 +48,7 @@ const acknowledge = (feedingId: string, userId: string) => limit(supabase.from('
   .eq('feeding_id', feedingId).eq('for_user', userId).select('id'))
 
 /** Próxima toma y sus alarmas. BabyProvider la actualiza junto con el resto de datos. */
-export function useNextFeeding(userId: string) {
+export function useNextFeeding(userId: string, severalBabies: boolean) {
   const [next, setNext] = useState(() => toNextFeeding(readCache<LastFeeding[]>(CACHE) ?? []))
   const [now, setNow] = useState(Date.now)
   const [error, setError] = useState('')
@@ -57,13 +58,15 @@ export function useNextFeeding(userId: string) {
     try {
       const { value, stale } = await cached(CACHE, queryLastFeedings)
       const latest = toNextFeeding(value)
-      if (android && !latest && !stale) android.schedule('', 0, false)
+      // Con varios bebés, la app de Android pregunta al servidor cuál es la toma más cercana de todos.
+      if (android && severalBabies && !stale) android.sync()
+      if (android && !severalBabies && !latest && !stale) android.schedule('', 0, false)
       if (android && latest) {
         const stopped = android.stoppedAlarm() === latest.feedingId
         if (stopped) setSilenced(latest.feedingId)
         if (stopped && !stale && rings(latest, userId)) void acknowledge(latest.feedingId, userId)
         // Unos datos viejos no deben quitar una alarma que la app ya conoce.
-        if (!stale || getPending().length > 0) android.schedule(latest.feedingId, latest.time, !stopped && rings(latest, userId))
+        if (!severalBabies && (!stale || getPending().length > 0)) android.schedule(latest.feedingId, latest.time, !stopped && rings(latest, userId))
       }
       setNext(latest)
       setNow(Date.now())
@@ -72,7 +75,7 @@ export function useNextFeeding(userId: string) {
       console.error('Error al consultar la próxima toma:', err)
       return null
     }
-  }, [userId])
+  }, [userId, severalBabies])
 
   useEffect(() => {
     const clock = window.setInterval(() => setNow(Date.now()), CHECK_MS)
@@ -91,16 +94,16 @@ export function useNextFeeding(userId: string) {
     if (!next) return
     setError('')
     if (!canTry()) {
-      setError('Las alarmas necesitan conexión.')
+      setError(t('Las alarmas necesitan conexión.'))
       return
     }
     const table = supabase.from('alarms')
     const { error: failure } = on
-      ? await table.upsert({ feeding_id: next.feedingId, for_user: forUser }, { onConflict: 'feeding_id,for_user', ignoreDuplicates: true })
+      ? await table.upsert({ baby_id: currentBaby(), feeding_id: next.feedingId, for_user: forUser }, { onConflict: 'feeding_id,for_user', ignoreDuplicates: true })
       : await table.delete().eq('feeding_id', next.feedingId).eq('for_user', forUser)
     if (failure) {
       console.error('Error al cambiar la alarma:', failure)
-      setError('No se pudo cambiar la alarma. Inténtalo de nuevo.')
+      setError(t('No se pudo cambiar la alarma. Inténtalo de nuevo.'))
     }
     await refresh()
   }
@@ -111,7 +114,7 @@ export function useNextFeeding(userId: string) {
     if (alarmsFor.length === 0) return true
     if (!latest || !canTry()) return false
     const { error: failure } = await supabase.from('alarms').upsert(
-      alarmsFor.map(for_user => ({ feeding_id: latest.feedingId, for_user })),
+      alarmsFor.map(for_user => ({ baby_id: currentBaby(), feeding_id: latest.feedingId, for_user })),
       { onConflict: 'feeding_id,for_user', ignoreDuplicates: true },
     )
     await refresh()
@@ -130,7 +133,7 @@ export function useNextFeeding(userId: string) {
       if (failure) throw failure
     } catch (err) {
       console.error('No se pudo parar la alarma en el servidor:', err)
-      setError('Alarma parada en este móvil, pero sin conexión aún puede llegar algún aviso.')
+      setError(t('Alarma parada en este móvil, pero sin conexión aún puede llegar algún aviso.'))
     }
     await refresh()
   }

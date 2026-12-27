@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { currentBaby } from './offline'
 import { supabase } from './supabase'
 
 const BUCKET = 'hitos'
@@ -18,7 +19,7 @@ async function compress(file: File): Promise<Blob> {
 }
 
 export async function uploadPhoto(file: File): Promise<string> {
-  const path = `${crypto.randomUUID()}.jpg`
+  const path = `${currentBaby()}/${crypto.randomUUID()}.jpg`
   const { error } = await supabase.storage.from(BUCKET).upload(path, await compress(file), { contentType: 'image/jpeg' })
   if (error) throw error
   return path
@@ -41,6 +42,17 @@ export async function restorePhoto(path: string, base64: string): Promise<boolea
 export const deletePhoto = async (path: string) => {
   const { error } = await supabase.storage.from(BUCKET).remove([path])
   if (error) console.warn('No se pudo borrar la foto:', error)
+}
+
+/** Todas las de un bebé, antes de borrarlo. */
+export async function deleteAllPhotos(baby: string) {
+  while (true) {
+    const { data, error } = await supabase.storage.from(BUCKET).list(baby, { limit: 100 })
+    if (error) throw error
+    if (data.length === 0) return
+    const { data: removed, error: failure } = await supabase.storage.from(BUCKET).remove(data.map(file => `${baby}/${file.name}`))
+    if (failure || removed.length === 0) throw failure ?? new Error('No se pudieron borrar las fotos')
+  }
 }
 
 /** Las fotos son privadas: se ven con un enlace temporal. */

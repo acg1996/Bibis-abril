@@ -1,12 +1,17 @@
+import { locale, plural, t } from '../lib/i18n'
+
 type DateInput = Date | string
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
 export const formatTime = (date: DateInput) =>
-  new Date(date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+  new Date(date).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
 export const formatDate = (date: DateInput) =>
-  new Date(date).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  new Date(date).toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' })
+
+/** Día y mes. */
+export const formatShortDate = (date: DateInput) => new Date(date).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
 
 export const startOfDay = (date: DateInput = new Date()) => {
   const day = new Date(date)
@@ -43,9 +48,9 @@ export const toLocalInput = (date: DateInput = new Date()) => {
 export const isToday = (date: DateInput) => dayKey(date) === dayKey()
 
 export const formatWhen = (date: DateInput) => {
-  if (isToday(date)) return `hoy, ${formatTime(date)}`
-  if (dayKey(date) === dayKey(addDays(new Date(), 1))) return `mañana, ${formatTime(date)}`
-  if (dayKey(date) === dayKey(addDays(new Date(), -1))) return `ayer, ${formatTime(date)}`
+  if (isToday(date)) return t('hoy, {0}', formatTime(date))
+  if (dayKey(date) === dayKey(addDays(new Date(), 1))) return t('mañana, {0}', formatTime(date))
+  if (dayKey(date) === dayKey(addDays(new Date(), -1))) return t('ayer, {0}', formatTime(date))
   return `${formatDate(date)}, ${formatTime(date)}`
 }
 
@@ -71,8 +76,7 @@ export const formatAge = (birthKey: string, now = new Date()) => {
   if (anniversary(months) > now) months--
   if (months < 0) return ''
   const days = Math.round((startOfDay(now).getTime() - anniversary(months).getTime()) / 86400000)
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-  if (months >= 24) return plural(Math.floor(months / 12), 'año', 'años')
-  return [months > 0 && plural(months, 'mes', 'meses'), (days > 0 || months === 0) && plural(days, 'día', 'días')]
-    .filter(Boolean).join(' y ')
+  if (months >= 24) return t('{0} años', Math.floor(months / 12))
+  return [months > 0 && plural(months, t('{0} mes', months), t('{0} meses', months)), (days > 0 || months === 0) && plural(days, t('{0} día', days), t('{0} días', days))]
+    .filter(Boolean).join(t(' y '))
 }

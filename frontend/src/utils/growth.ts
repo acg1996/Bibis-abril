@@ -1,11 +1,16 @@
 /**
- * Patrones de crecimiento infantil de la OMS para niñas: L, M y S de cada edad.
+ * Patrones de crecimiento infantil de la OMS: L, M y S de cada edad.
  * Fuente: https://www.who.int/tools/child-growth-standards/standards (tablas de percentiles).
  */
+import type { Sex } from '../types'
+import { t } from '../lib/i18n'
+
 export type Measure = 'weight_kg' | 'height_cm' | 'head_cm'
 type Lms = [l: number, m: number, s: number]
 
-const TABLES: Record<Measure, { weeks: Lms[]; months: Lms[] }> = {
+type Table = Record<Measure, { weeks: Lms[]; months: Lms[] }>
+
+const GIRLS: Table = {
   weight_kg: {
     // De 0 a 13 semanas
     weeks: [
@@ -56,13 +61,64 @@ const TABLES: Record<Measure, { weeks: Lms[]; months: Lms[] }> = {
   },
 }
 
+const BOYS: Table = {
+  weight_kg: {
+    // De 0 a 13 semanas
+    weeks: [
+      [0.3487, 3.3464, 0.14602], [0.2776, 3.4879, 0.14483], [0.2581, 3.7529, 0.14142], [0.2442, 4.0603, 0.13807], [0.2331, 4.3671, 0.13497],
+      [0.2237, 4.659, 0.13215], [0.2155, 4.9303, 0.1296], [0.2081, 5.1817, 0.12729], [0.2014, 5.4149, 0.1252], [0.1952, 5.6319, 0.1233],
+      [0.1894, 5.8346, 0.12157], [0.184, 6.0242, 0.12001], [0.1789, 6.2019, 0.1186], [0.174, 6.369, 0.11732],
+    ],
+    // De 0 a 24 meses
+    months: [
+      [0.3487, 3.3464, 0.14602], [0.2297, 4.4709, 0.13395], [0.197, 5.5675, 0.12385], [0.1738, 6.3762, 0.11727], [0.1553, 7.0023, 0.11316],
+      [0.1395, 7.5105, 0.1108], [0.1257, 7.934, 0.10958], [0.1134, 8.297, 0.10902], [0.1021, 8.6151, 0.10882], [0.0917, 8.9014, 0.10881],
+      [0.082, 9.1649, 0.10891], [0.073, 9.4122, 0.10906], [0.0644, 9.6479, 0.10925], [0.0563, 9.8749, 0.10949], [0.0487, 10.0953, 0.10976],
+      [0.0413, 10.3108, 0.11007], [0.0343, 10.5228, 0.11041], [0.0275, 10.7319, 0.11079], [0.0211, 10.9385, 0.11119], [0.0148, 11.143, 0.11164],
+      [0.0087, 11.3462, 0.11211], [0.0029, 11.5486, 0.11261], [-0.0028, 11.7504, 0.11314], [-0.0083, 11.9514, 0.11369], [-0.0137, 12.1515, 0.11426],
+    ],
+  },
+  height_cm: {
+    // De 0 a 13 semanas
+    weeks: [
+      [1, 49.8842, 0.03795], [1, 51.1152, 0.03723], [1, 52.3461, 0.03652], [1, 53.3905, 0.03609], [1, 54.3881, 0.0357],
+      [1, 55.3374, 0.03534], [1, 56.2357, 0.03501], [1, 57.0851, 0.0347], [1, 57.8889, 0.03442], [1, 58.6536, 0.03416],
+      [1, 59.3872, 0.03392], [1, 60.0894, 0.03369], [1, 60.7605, 0.03348], [1, 61.4013, 0.03329],
+    ],
+    // De 0 a 24 meses
+    months: [
+      [1, 49.8842, 0.03795], [1, 54.7244, 0.03557], [1, 58.4249, 0.03424], [1, 61.4292, 0.03328], [1, 63.886, 0.03257],
+      [1, 65.9026, 0.03204], [1, 67.6236, 0.03165], [1, 69.1645, 0.03139], [1, 70.5994, 0.03124], [1, 71.9687, 0.03117],
+      [1, 73.2812, 0.03118], [1, 74.5388, 0.03125], [1, 75.7488, 0.03137], [1, 76.9186, 0.03154], [1, 78.0497, 0.03174],
+      [1, 79.1458, 0.03197], [1, 80.2113, 0.03222], [1, 81.2487, 0.0325], [1, 82.2587, 0.03279], [1, 83.2418, 0.0331],
+      [1, 84.1996, 0.03342], [1, 85.1348, 0.03376], [1, 86.0477, 0.0341], [1, 86.941, 0.03445], [1, 87.8161, 0.03479],
+    ],
+  },
+  head_cm: {
+    // De 0 a 13 semanas
+    weeks: [
+      [1, 34.4618, 0.03686], [1, 35.1634, 0.03472], [1, 35.8649, 0.03258], [1, 36.5216, 0.03197], [1, 37.0926, 0.03148],
+      [1, 37.601, 0.03107], [1, 38.0609, 0.03072], [1, 38.4824, 0.03041], [1, 38.8724, 0.03014], [1, 39.2368, 0.0299],
+      [1, 39.5797, 0.02969], [1, 39.9033, 0.0295], [1, 40.2096, 0.02933], [1, 40.5008, 0.02918],
+    ],
+    // De 0 a 24 meses
+    months: [
+      [1, 34.4618, 0.03686], [1, 37.2759, 0.03133], [1, 39.1285, 0.02997], [1, 40.5135, 0.02918], [1, 41.6317, 0.02868],
+      [1, 42.5576, 0.02837], [1, 43.3306, 0.02817], [1, 43.9803, 0.02804], [1, 44.53, 0.02796], [1, 44.9998, 0.02792],
+      [1, 45.4051, 0.0279], [1, 45.7573, 0.02789], [1, 46.0661, 0.02789], [1, 46.3395, 0.02789], [1, 46.5844, 0.02791],
+      [1, 46.806, 0.02792], [1, 47.0088, 0.02795], [1, 47.1962, 0.02797], [1, 47.3711, 0.028], [1, 47.5357, 0.02803],
+      [1, 47.6919, 0.02806], [1, 47.8408, 0.0281], [1, 47.9833, 0.02813], [1, 48.1201, 0.02817], [1, 48.2515, 0.02821],
+    ],
+  },
+}
+
 export const MONTH_DAYS = 30.4375
 export const MAX_AGE_DAYS = Math.floor(24 * MONTH_DAYS)
 const WEEKLY_DAYS = 13 * 7
 
 /** Valores para una edad en días, interpolando entre las dos edades más cercanas de la tabla. */
-function lmsAt(measure: Measure, days: number): Lms {
-  const { weeks, months } = TABLES[measure]
+function lmsAt(sex: Sex, measure: Measure, days: number): Lms {
+  const { weeks, months } = (sex === 'f' ? GIRLS : BOYS)[measure]
   const [rows, position] = days <= WEEKLY_DAYS ? [weeks, days / 7] : [months, days / MONTH_DAYS]
   const i = Math.min(Math.floor(position), rows.length - 2)
   const part = position - i
@@ -70,8 +126,8 @@ function lmsAt(measure: Measure, days: number): Lms {
 }
 
 /** Valor de la medida en una desviación típica (z) dada. */
-export function valueAt(measure: Measure, days: number, z: number): number {
-  const [l, m, s] = lmsAt(measure, days)
+export function valueAt(sex: Sex, measure: Measure, days: number, z: number): number {
+  const [l, m, s] = lmsAt(sex, measure, days)
   return Math.abs(l) < 1e-6 ? m * Math.exp(s * z) : m * (1 + l * s * z) ** (1 / l)
 }
 
@@ -84,11 +140,14 @@ const normal = (z: number) => {
 }
 
 /** Percentil de 0 a 100, o null si la edad queda fuera de las tablas. */
-export function percentileOf(measure: Measure, days: number, value: number): number | null {
+export function percentileOf(sex: Sex, measure: Measure, days: number, value: number): number | null {
   if (days < 0 || days > MAX_AGE_DAYS || value <= 0) return null
-  const [l, m, s] = lmsAt(measure, days)
+  const [l, m, s] = lmsAt(sex, measure, days)
   return normal(Math.abs(l) < 1e-6 ? Math.log(value / m) / s : ((value / m) ** l - 1) / (l * s)) * 100
 }
 
 export const percentileText = (percentile: number) =>
-  percentile < 1 ? 'Por debajo del percentil 1' : percentile > 99 ? 'Por encima del percentil 99' : `Percentil ${Math.round(percentile)}`
+  percentile < 1 ? t('Por debajo del percentil 1') : percentile > 99 ? t('Por encima del percentil 99') : t('Percentil {0}', Math.round(percentile))
+
+/** Solo el número, para tablas. */
+export const percentileShort = (percentile: number) => percentile < 1 ? '<1' : percentile > 99 ? '>99' : String(Math.round(percentile))

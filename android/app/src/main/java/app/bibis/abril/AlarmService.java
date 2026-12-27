@@ -126,14 +126,14 @@ public class AlarmService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(context, Alarms.CHANNEL_ALARM)
                 .setSmallIcon(R.drawable.aviso)
-                .setContentTitle(AlarmActivity.title(feeding))
-                .setContentText("Toca para abrir")
+                .setContentTitle(AlarmActivity.title(context, feeding))
+                .setContentText(Texts.get(context, R.string.alarma_abrir))
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setContentIntent(screen)
                 .setFullScreenIntent(screen, true)
-                .addAction(new Notification.Action.Builder(null, "Parar alarma", stop).build())
+                .addAction(new Notification.Action.Builder(null, Texts.get(context, R.string.alarma_parar), stop).build())
                 .build();
     }
 

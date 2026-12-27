@@ -1,8 +1,10 @@
 import caveatUrl from '@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2?url'
 import nunitoUrl from '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url'
 import { downloadPhoto } from '../lib/photos'
+import { locale, t } from '../lib/i18n'
+import { milestoneName } from '../lib/milestones'
 import type { BabyEvent } from '../types'
-import { formatAge, parseDay } from './dateHelpers'
+import { dayKey, formatAge, parseDay } from './dateHelpers'
 
 // Las páginas se dibujan en un lienzo y no como texto del PDF: así salen los emojis, las letras y las fotos giradas.
 const [W, H] = [210, 297] // A4 en milímetros
@@ -29,7 +31,7 @@ const FRAME = 4
 const FRAME_BOTTOM = 11
 const COLUMN = 12
 
-const FESTIVE = /navidad|nochebuena|nochevieja|a[ñn]o nuevo|reyes|pap[aá] noel|halloween|carnaval/i
+const FESTIVE = /navidad|nochebuena|nochevieja|a[ñn]o nuevo|reyes|pap[aá] noel|halloween|carnaval|christmas|nadal|new year|cap d'any|reis|carnival/i
 
 type Ctx = CanvasRenderingContext2D
 
@@ -44,7 +46,7 @@ interface Item {
   height: number
 }
 
-const longDate = (date: Date) => date.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
+const longDate = (date: Date) => date.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
 const slug = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'bebe'
 
@@ -77,8 +79,7 @@ const heightOf = (blocks: Block[]) => blocks.reduce((sum, block) => sum + (block
 
 function ageText(birth: string | null | undefined, at: Date) {
   if (!birth || at < parseDay(birth)) return ''
-  const age = formatAge(birth, at)
-  return age === '0 días' ? 'El día que nació' : `Con ${age}`
+  return dayKey(at) === birth ? t('El día que nació') : t('Con {0}', formatAge(birth, at))
 }
 
 async function measure(ctx: Ctx, event: BabyEvent, blob: Blob | null, birth?: string | null): Promise<Item> {
@@ -95,7 +96,7 @@ async function measure(ctx: Ctx, event: BabyEvent, blob: Blob | null, birth?: st
   const title = `700 ${photo ? 13 : 11}px ${HAND}`
   const blocks = (size: number): Block[] => [
     { lines: wrap(ctx, longDate(at), `700 3.7px ${BODY}`, width), font: `700 3.7px ${BODY}`, color: ACCENT, step: 5.5 },
-    { lines: wrap(ctx, event.detail ?? 'Hito', title, width), font: title, color: TEXT, step: photo ? 11.5 : 10, before: 2 },
+    { lines: wrap(ctx, milestoneName(event.detail) || t('Hito'), title, width), font: title, color: TEXT, step: photo ? 11.5 : 10, before: 2 },
     ...[ageText(birth, at)].filter(Boolean).map(age => ({ lines: [age], font: `600 4px ${BODY}`, color: MUTED, step: 6.5, before: 1 })),
     ...(event.notes?.trim() ? [{ lines: wrap(ctx, event.notes, `400 ${size}px ${BODY}`, width), font: `400 ${size}px ${BODY}`, color: TEXT, step: size * 1.45, before: 2.5 }] : []),
   ]
@@ -263,12 +264,12 @@ async function drawCover(ctx: Ctx, name: string, birth: string | null | undefine
   ctx.fillText(name, cx, 199)
   ctx.fillStyle = TEXT
   ctx.font = `600 15px ${HAND}`
-  ctx.fillText('Mis primeras veces', cx, 216)
+  ctx.fillText(t('Mis primeras veces'), cx, 216)
   ctx.fillStyle = MUTED
   ctx.font = `600 4.6px ${BODY}`
-  if (birth) ctx.fillText(`Nací el ${longDate(parseDay(birth))}`, cx, 229)
-  const month = (date: Date) => date.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
-  ctx.fillText(month(from) === month(to) ? `Recuerdos de ${month(from)}` : `Recuerdos de ${month(from)} a ${month(to)}`, cx, 237)
+  if (birth) ctx.fillText(t('Nací el {0}', longDate(parseDay(birth))), cx, 229)
+  const month = (date: Date) => date.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
+  ctx.fillText(month(from) === month(to) ? t('Recuerdos de {0}', month(from)) : t('Recuerdos de {0} a {1}', month(from), month(to)), cx, 237)
 }
 
 /** Reparte los hitos en páginas sin partir ninguno. */
@@ -301,7 +302,7 @@ export async function createAlbum({ milestones, babyName, birth }: { milestones:
   }
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
-  doc.setProperties({ title: `${babyName}: mis primeras veces` })
+  doc.setProperties({ title: t('{0}: mis primeras veces', babyName) })
   const addPage = (first = false) => {
     if (!first) doc.addPage()
     doc.addImage(canvas.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, W, H)
@@ -336,7 +337,7 @@ export async function createAlbum({ milestones, babyName, birth }: { milestones:
     if (last && closes) {
       ctx.fillStyle = ACCENT
       ctx.font = `700 13px ${HAND}`
-      ctx.fillText('Continuará...', W / 2, y + 8)
+      ctx.fillText(t('Continuará...'), W / 2, y + 8)
     }
     ctx.fillStyle = MUTED
     ctx.font = `600 3.4px ${BODY}`

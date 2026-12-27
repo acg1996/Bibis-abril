@@ -1,42 +1,43 @@
 import { useState } from 'react'
+import { t } from './i18n'
 
 /** Qué widgets hay en Inicio y en qué orden. Se guarda en cada móvil: cada uno tiene el suyo. */
 
 export const WIDGETS = [
-  { id: 'next', label: 'Próxima toma', hint: 'Hora, última toma y alarmas', big: true },
-  { id: 'quick', label: 'Botones rápidos', hint: 'Los que elijas', big: true },
-  { id: 'today', label: 'Para hoy', hint: 'Vitamina D, baño, medicinas, citas y vacunas', big: true },
-  { id: 'day', label: 'Lo apuntado cada día', hint: 'Totales y lista del día', big: true },
-  { id: 'last', label: 'Última toma', hint: 'Cuánto hace y cuánto tomó', big: false },
-  { id: 'milk', label: 'Leche de hoy', hint: 'Mililitros y número de tomas', big: false },
-  { id: 'diapers', label: 'Pañales de hoy', hint: 'Cuántos y el último', big: false },
-  { id: 'sleep', label: 'Sueño', hint: 'Si duerme, desde cuándo, y el total de hoy', big: false },
-  { id: 'bath', label: 'Baño', hint: 'Cuándo fue el último', big: false },
-  { id: 'vitamin', label: 'Vitamina D', hint: 'Si ya la ha tomado hoy', big: false },
-  { id: 'temperature', label: 'Temperatura', hint: 'La última medida', big: false },
-  { id: 'weight', label: 'Peso', hint: 'El último apuntado', big: false },
-  { id: 'appointment', label: 'Próxima cita', hint: 'Qué y cuándo', big: false },
-  { id: 'shopping', label: 'Lista de la compra', hint: 'Lo que falta', big: false },
-  { id: 'photo', label: 'Foto del último hito', hint: 'La foto más reciente de Hitos', big: false },
+  { id: 'next', label: t('Próxima toma'), hint: t('Hora, última toma y alarmas'), big: true },
+  { id: 'quick', label: t('Botones rápidos'), hint: t('Los que elijas'), big: true },
+  { id: 'today', label: t('Para hoy'), hint: t('Vitamina D, baño, medicinas, citas y vacunas'), big: true },
+  { id: 'day', label: t('Lo apuntado cada día'), hint: t('Totales y lista del día'), big: true },
+  { id: 'last', label: t('Última toma'), hint: t('Cuánto hace y cuánto tomó'), big: false },
+  { id: 'milk', label: t('Leche de hoy'), hint: t('Mililitros y número de tomas'), big: false },
+  { id: 'diapers', label: t('Pañales de hoy'), hint: t('Cuántos y el último'), big: false },
+  { id: 'sleep', label: t('Sueño'), hint: t('Si duerme, desde cuándo, y el total de hoy'), big: false },
+  { id: 'bath', label: t('Baño'), hint: t('Cuándo fue el último'), big: false },
+  { id: 'vitamin', label: t('Vitamina D'), hint: t('Si ya la ha tomado hoy'), big: false },
+  { id: 'temperature', label: t('Temperatura'), hint: t('La última medida'), big: false },
+  { id: 'weight', label: t('Peso'), hint: t('El último apuntado'), big: false },
+  { id: 'appointment', label: t('Próxima cita'), hint: t('Qué y cuándo'), big: false },
+  { id: 'shopping', label: t('Lista de la compra'), hint: t('Lo que falta'), big: false },
+  { id: 'photo', label: t('Foto del último hito'), hint: t('La foto más reciente de Hitos'), big: false },
 ] as const
 
 export type WidgetId = typeof WIDGETS[number]['id']
 
 export const QUICK_ACTIONS = [
-  { id: 'bottle', label: 'Biberón' },
-  { id: 'breast', label: 'Pecho' },
-  { id: 'sleep', label: 'Sueño' },
-  { id: 'pee', label: 'Pis' },
-  { id: 'poop', label: 'Caca' },
-  { id: 'both', label: 'Pis y caca' },
-  { id: 'bath', label: 'Baño' },
-  { id: 'vitamin', label: 'Vitamina D' },
-  { id: 'medicine', label: 'Medicina' },
-  { id: 'temperature', label: 'Temperatura' },
-  { id: 'symptom', label: 'Síntoma' },
-  { id: 'growth', label: 'Medidas' },
-  { id: 'appointment', label: 'Cita' },
-  { id: 'milestone', label: 'Hito' },
+  { id: 'bottle', label: t('Biberón') },
+  { id: 'breast', label: t('Pecho') },
+  { id: 'sleep', label: t('Sueño') },
+  { id: 'pee', label: t('Pis') },
+  { id: 'poop', label: t('Caca') },
+  { id: 'both', label: t('Pis y caca') },
+  { id: 'bath', label: t('Baño') },
+  { id: 'vitamin', label: t('Vitamina D') },
+  { id: 'medicine', label: t('Medicina') },
+  { id: 'temperature', label: t('Temperatura') },
+  { id: 'symptom', label: t('Síntoma') },
+  { id: 'growth', label: t('Medidas') },
+  { id: 'appointment', label: t('Cita') },
+  { id: 'milestone', label: t('Hito') },
 ] as const
 
 export type QuickId = typeof QUICK_ACTIONS[number]['id']

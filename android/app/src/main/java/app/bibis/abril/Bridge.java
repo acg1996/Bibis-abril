@@ -1,5 +1,6 @@
 package app.bibis.abril;
 
+import android.app.AlarmManager;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -31,7 +32,7 @@ final class Bridge {
     @JavascriptInterface
     public void schedule(String feeding, double time, boolean ring) {
         Alarms.allowAgain(context, feeding, (long) time);
-        Alarms.set(context, feeding, (long) time, ring);
+        Alarms.set(context, feeding, (long) time, ring, "");
     }
 
     @JavascriptInterface
@@ -68,6 +69,7 @@ final class Bridge {
         SharedPreferences saved = Alarms.store(context);
         return new JSONObject()
                 .put("notifications", notifications.areNotificationsEnabled())
+                .put("exact", Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager.class).canScheduleExactAlarms())
                 .put("fullScreen", Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent())
                 .put("battery", context.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(context.getPackageName()))
                 .put("volume", context.getSystemService(AudioManager.class).getStreamVolume(AudioManager.STREAM_ALARM) > 0)
@@ -83,6 +85,42 @@ final class Bridge {
     @JavascriptInterface
     public void test() {
         Alarms.test(context);
+    }
+
+    /** Pregunta ya al servidor: con varios bebés, solo él sabe cuál es la próxima toma. */
+    @JavascriptInterface
+    public void sync() {
+        new Thread(() -> Server.sync(context)).start();
+    }
+
+    @JavascriptInterface
+    public void setLanguage(String language) {
+        Texts.setLanguage(context, language);
+    }
+
+    @JavascriptInterface
+    public String prices() throws JSONException {
+        return activity.purchases.prices();
+    }
+
+    @JavascriptInterface
+    public void buy(String plan, String user) {
+        activity.runOnUiThread(() -> activity.purchases.buy(plan, user));
+    }
+
+    @JavascriptInterface
+    public String purchases() {
+        return activity.purchases.unconfirmed();
+    }
+
+    @JavascriptInterface
+    public void purchaseConfirmed(String token) {
+        activity.purchases.confirmed(token);
+    }
+
+    @JavascriptInterface
+    public void manageSubscription() {
+        activity.runOnUiThread(activity.purchases::manage);
     }
 
     @JavascriptInterface

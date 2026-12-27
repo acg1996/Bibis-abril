@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { AlarmClock } from 'lucide-react'
+import { t } from '../lib/i18n'
 
 /** Es un diálogo modal para quedar por encima de cualquier formulario abierto. */
 export const AlarmScreen = ({ name, error, onStop }: { name: string; error: string; onStop: () => void }) => {
@@ -10,11 +11,11 @@ export const AlarmScreen = ({ name, error, onStop }: { name: string; error: stri
     return () => dialog?.close()
   }, [])
   return (
-    <dialog ref={ref} aria-label="Alarma de la toma" className="alarm-screen" onCancel={e => e.preventDefault()}>
+    <dialog ref={ref} aria-label={t('Alarma de la toma')} className="alarm-screen" onCancel={e => e.preventDefault()}>
       <AlarmClock size={96} className="animate-bounce" />
-      <p className="text-4xl font-bold">¡Toca la toma, {name}!</p>
+      <p className="text-4xl font-bold">{t('¡Toca la toma, {0}!', name)}</p>
       {error && <p role="alert">{error}</p>}
-      <button autoFocus className="btn-secondary text-brand-text text-2xl px-10 py-5" onClick={onStop}>Parar alarma</button>
+      <button autoFocus className="btn-secondary text-brand-text text-2xl px-10 py-5" onClick={onStop}>{t('Parar alarma')}</button>
     </dialog>
   )
 }

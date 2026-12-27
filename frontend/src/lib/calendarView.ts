@@ -1,36 +1,37 @@
 import type { DayRecords } from './db'
 import type { BabyData } from './baby'
+import { number, t } from './i18n'
 import { addDays, dayKey, minutesWithin, parseDay } from '../utils/dateHelpers'
 
 /** Qué se marca en el calendario. Se guarda en cada móvil: cada uno tiene el suyo. */
 
 export const MARKS = [
-  { id: 'appointment', label: 'Citas', one: 'cita' },
-  { id: 'vaccine', label: 'Vacunas', one: 'vacuna' },
-  { id: 'milestone', label: 'Hitos', one: 'hito' },
-  { id: 'bath', label: 'Baños', one: 'baño' },
-  { id: 'poop', label: 'Cacas', one: 'caca' },
-  { id: 'pee', label: 'Pis', one: 'pis' },
-  { id: 'bottle', label: 'Biberones', one: 'biberón' },
-  { id: 'breast', label: 'Pecho', one: 'pecho' },
-  { id: 'sleep', label: 'Sueño', one: 'sueño' },
-  { id: 'vitamin', label: 'Vitamina D', one: 'vitamina D' },
-  { id: 'medicine', label: 'Medicinas', one: 'medicina' },
-  { id: 'temperature', label: 'Temperatura', one: 'temperatura' },
-  { id: 'symptom', label: 'Síntomas', one: 'síntoma' },
-  { id: 'growth', label: 'Medidas', one: 'medidas' },
-  { id: 'illness', label: 'Días mala', one: 'mala' },
+  { id: 'appointment', label: t('Citas'), one: t('cita') },
+  { id: 'vaccine', label: t('Vacunas'), one: t('vacuna') },
+  { id: 'milestone', label: t('Hitos'), one: t('hito') },
+  { id: 'bath', label: t('Baños'), one: t('baño') },
+  { id: 'poop', label: t('Cacas'), one: t('caca') },
+  { id: 'pee', label: t('Pis'), one: t('pis') },
+  { id: 'bottle', label: t('Biberones'), one: t('biberón') },
+  { id: 'breast', label: t('Pecho'), one: t('pecho') },
+  { id: 'sleep', label: t('Sueño'), one: t('sueño') },
+  { id: 'vitamin', label: t('Vitamina D'), one: t('vitamina D') },
+  { id: 'medicine', label: t('Medicinas'), one: t('medicina') },
+  { id: 'temperature', label: t('Temperatura'), one: t('temperatura') },
+  { id: 'symptom', label: t('Síntomas'), one: t('síntoma') },
+  { id: 'growth', label: t('Medidas'), one: t('medidas') },
+  { id: 'illness', label: t('Días con enfermedad'), one: t('enfermedad') },
 ] as const
 
 export type MarkId = typeof MARKS[number]['id']
 
 export const NUMBERS = [
-  { id: 'none', label: 'Ninguno' },
-  { id: 'poop', label: 'Cacas' },
-  { id: 'diapers', label: 'Pañales' },
-  { id: 'feedings', label: 'Tomas' },
-  { id: 'milk', label: 'Leche (ml)' },
-  { id: 'sleep', label: 'Sueño (horas)' },
+  { id: 'none', label: t('Ninguno') },
+  { id: 'poop', label: t('Cacas') },
+  { id: 'diapers', label: t('Pañales') },
+  { id: 'feedings', label: t('Tomas') },
+  { id: 'milk', label: t('Leche (ml)') },
+  { id: 'sleep', label: t('Sueño (horas)') },
 ] as const
 
 export type NumberId = typeof NUMBERS[number]['id']
@@ -77,7 +78,7 @@ export interface DayCell {
   numberLabel: string
 }
 
-const decimal = (value: number) => String(Math.round(value * 10) / 10).replace('.', ',')
+const decimal = (value: number) => number(Math.round(value * 10) / 10)
 
 /** Lo que hay que pintar en cada día. */
 export function buildCells(days: Date[], view: CalendarView, data: BabyData, month: DayRecords | null): Map<string, DayCell> {

@@ -2,12 +2,18 @@
 // Desplegar sin verificación JWT: se protege con el secreto x-avisos-secret.
 import webpush from 'npm:web-push@3.6.7'
 
-const APP_URL = 'https://acg1996.github.io/Bibis-abril/'
+// Dirección pública de la app: quién envía los avisos.
+const APP_URL = Deno.env.get('APP_URL') ?? 'https://acg1996.github.io/Bibis-abril/'
 const API = `${Deno.env.get('SUPABASE_URL')}/rest/v1`
 const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}')
 const KEY: string = secretKeys.default ?? Object.values(secretKeys)[0] ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
-interface Target { endpoint: string; p256dh: string; auth_key: string; is_alarm?: boolean; title?: string; body?: string; tag?: string }
+interface Target { endpoint: string; p256dh: string; auth_key: string; is_alarm?: boolean; title?: string; body?: string; tag?: string; language?: string }
+const TEST: Record<string, { title: string; body: string }> = {
+  es: { title: 'Prueba de Bibis', body: 'Los avisos funcionan en este dispositivo.' },
+  ca: { title: 'Prova de Bibis', body: 'Els avisos funcionen en aquest dispositiu.' },
+  en: { title: 'Bibis test', body: 'Notifications work on this device.' },
+}
 interface Config { cron_secret: string; vapid_public: string | null; vapid_private: string | null }
 
 async function api(path: string, method = 'GET', body?: unknown) {
@@ -50,7 +56,7 @@ async function send(target: Target, message: object, config: Config) {
     {
       vapidDetails: { subject: APP_URL, publicKey: config.vapid_public!, privateKey: config.vapid_private! },
       // Si el móvil está sin conexión: una toma caduca pronto; una cita o una medicina, no.
-      TTL: target.tag && target.tag !== 'bibis-next-feeding' ? 3600 : 600,
+      TTL: target.tag && !target.tag.startsWith('bibis-next-feeding') ? 3600 : 600,
       urgency: 'high',
     },
   )
@@ -77,11 +83,11 @@ Deno.serve(async request => {
 
     const { test_user } = await request.json()
     const targets: Target[] = test_user
-      ? await api(`push_subscriptions?select=endpoint,p256dh,auth_key&user_id=eq.${encodeURIComponent(test_user)}`)
+      ? await api(`push_subscriptions?select=endpoint,p256dh,auth_key,language&user_id=eq.${encodeURIComponent(test_user)}`)
       : await api('rpc/claim_due_notifications', 'POST', {})
 
     const results = await Promise.allSettled(targets.map(target => send(target, test_user
-      ? { title: 'Prueba de Bibis', body: 'Los avisos funcionan en este dispositivo.' }
+      ? TEST[target.language ?? 'es']
       : { title: target.title, body: target.body, tag: target.tag, alarm: target.is_alarm }, config)))
     const failed = results.filter(result => result.status === 'rejected')
     failed.forEach(result => console.error((result as PromiseRejectedResult).reason))

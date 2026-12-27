@@ -6,7 +6,7 @@ import { supabase } from './supabase'
  * Cada registro nuevo lleva ya su id, así que reenviarlo nunca lo duplica.
  */
 
-const QUEUE = 'bibis-pendientes'
+const QUEUE = 'bibis-pendientes:' // una cola por persona: con otra cuenta no se podría enviar
 const CACHE = 'bibis-cache:'
 const SEND_MS = 8000
 const READ_MS = 10000
@@ -18,6 +18,8 @@ export interface Change {
   table: Table
   id: string
   row: Row
+  /** Bebé al que pertenece. */
+  baby: string
   at: string
   /** Código del rechazo: la base de datos no lo admite y hay que decidir qué hacer. */
   error?: string
@@ -37,6 +39,19 @@ export const limit = <T>(work: PromiseLike<T>, ms = READ_MS): Promise<T> => new 
   Promise.resolve(work).then(resolve, reject).finally(() => clearTimeout(timer))
 })
 
+// ---------- De quién son los datos ----------
+
+let userId = ''
+let baby = ''
+export const setOfflineUser = (id: string) => { userId = id }
+/** El bebé que se está viendo: todo lo que se lee y se guarda es suyo. */
+export const setBaby = (id: string) => { baby = id }
+export const currentBaby = () => baby
+
+/** Para lo que se guarda en el móvil y vale para todos los bebés. */
+export const SHARED = '*:'
+const scoped = (name: string) => name.startsWith(SHARED) ? `${CACHE}${name}` : `${CACHE}${baby}:${name}`
+
 // ---------- Últimos datos vistos ----------
 
 const readJson = <T>(key: string): T | undefined => {
@@ -48,31 +63,32 @@ const readJson = <T>(key: string): T | undefined => {
   }
 }
 
-export const readCache = <T>(name: string) => readJson<T>(CACHE + name)
+export const readCache = <T>(name: string) => readJson<T>(scoped(name))
 
-const writeCache = (name: string, value: unknown) => {
+const writeCache = (key: string, value: unknown) => {
   try {
-    localStorage.setItem(CACHE + name, JSON.stringify(value))
+    localStorage.setItem(key, JSON.stringify(value))
   } catch (error) {
     console.warn('No caben los datos sin conexión:', error)
   }
 }
 
-const cacheNames = () => Object.keys(localStorage).filter(key => key.startsWith(CACHE)).map(key => key.slice(CACHE.length))
+const cacheKeys = (prefix = CACHE) => Object.keys(localStorage).filter(key => key.startsWith(prefix))
 
 /** Deja solo los nombres más recientes de un grupo, por ejemplo los últimos días abiertos. */
 export const trimCache = (prefix: string, keep: number) =>
-  cacheNames().filter(name => name.startsWith(prefix)).sort().slice(0, -keep).forEach(name => localStorage.removeItem(CACHE + name))
+  cacheKeys(scoped(prefix)).sort().slice(0, -keep).forEach(key => localStorage.removeItem(key))
 
-export const clearCache = () => cacheNames().forEach(name => localStorage.removeItem(CACHE + name))
+export const clearCache = () => cacheKeys().forEach(key => localStorage.removeItem(key))
 
 /** Lee de la base de datos y, si no se puede, devuelve lo último que se vio. */
 export async function cached<T>(name: string, load: () => PromiseLike<T>): Promise<{ value: T; stale: boolean }> {
+  const key = scoped(name) // mientras carga se puede cambiar de bebé
   let failure: unknown = new Error('Sin conexión')
   if (canTry()) {
     try {
       const value = await limit(load())
-      writeCache(name, value)
+      writeCache(key, value)
       return { value, stale: false }
     } catch (error) {
       failure = error
@@ -80,7 +96,7 @@ export async function cached<T>(name: string, load: () => PromiseLike<T>): Promi
       if (!(error as { code?: string }).code) pausedUntil = Date.now() + PAUSE_MS
     }
   }
-  const value = readCache<T>(name)
+  const value = readJson<T>(key)
   if (value === undefined) throw failure
   return { value, stale: true }
 }
@@ -100,25 +116,22 @@ export const subscribeChanges = (listener: () => void) => {
 
 let snapshot: { text: string | null; list: Change[] } = { text: null, list: [] }
 export const getChanges = (): Change[] => {
-  const text = localStorage.getItem(QUEUE)
+  const text = localStorage.getItem(QUEUE + userId)
   if (text !== snapshot.text) snapshot = { text, list: text ? JSON.parse(text) as Change[] : [] }
   return snapshot.list
 }
 const setChanges = (list: Change[]) => {
-  localStorage.setItem(QUEUE, JSON.stringify(list))
+  localStorage.setItem(QUEUE + userId, JSON.stringify(list))
   announce()
 }
 export const clearChanges = () => {
-  localStorage.removeItem(QUEUE)
+  localStorage.removeItem(QUEUE + userId)
   announce()
 }
 export const getPending = () => getChanges().filter(change => !change.error)
 export const dropChange = (key: string) => setChanges(getChanges().filter(change => change.key !== key))
 export const retryChange = (key: string) =>
   setChanges(getChanges().map(change => change.key === key ? { ...change, error: undefined } : change))
-
-let userId: string | null = null
-export const setOfflineUser = (id: string) => { userId = id }
 
 const TIME_COLUMN: Partial<Record<Table, string>> = { feedings: 'created_at', vitamin_d: 'created_at', events: 'started_at' }
 
@@ -178,8 +191,9 @@ export const flush = (): Promise<number> => {
 }
 
 /** Guarda un cambio. Devuelve true si se queda en el móvil a la espera de conexión. */
-export async function submit(op: Change['op'], table: Table, id: string, row: Row = {}): Promise<boolean> {
-  const change: Change = { key: crypto.randomUUID(), op, table, id, row, at: new Date().toISOString() }
+export async function submit(op: Change['op'], table: Table, id: string, values: Row = {}): Promise<boolean> {
+  const row = op === 'insert' ? { baby_id: baby, ...values } : values
+  const change: Change = { key: crypto.randomUUID(), op, table, id, row, baby, at: new Date().toISOString() }
   if (canTry() && getPending().length === 0) {
     const outcome = await send(change)
     if (outcome.ok) return false
@@ -210,7 +224,7 @@ const EMPTY: Partial<Record<Table, Row>> = {
 
 /** Añade a unos datos los cambios que aún no se han enviado. */
 export function withPending<T extends { id: string }>(table: Table, rows: T[]): T[] {
-  return getPending().filter(change => change.table === table).reduce((list, { op, id, row }) => {
+  return getPending().filter(change => change.table === table && change.baby === baby).reduce((list, { op, id, row }) => {
     if (op === 'delete') return list.filter(item => item.id !== id)
     if (op === 'update') return list.map(item => item.id === id ? { ...item, ...row, pending: true } : item)
     return list.some(item => item.id === id) ? list : [...list, { ...EMPTY[table], ...row, id, pending: true } as unknown as T]

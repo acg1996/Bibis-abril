@@ -3,12 +3,14 @@ import { Trash2 } from 'lucide-react'
 import { useBaby, type FormRequest } from '../lib/baby'
 import { deleteRow, errorText, savedText, saveRow, type Row } from '../lib/db'
 import { getEntity, type Field } from '../lib/entities'
+import { milestoneKey, milestoneName } from '../lib/milestones'
 import { deletePhoto, uploadPhoto, usePhotoUrl } from '../lib/photos'
 import { supabase } from '../lib/supabase'
-import { canTry } from '../lib/offline'
+import { canTry, currentBaby } from '../lib/offline'
 import { dayKey, formatWhen, toLocalInput } from '../utils/dateHelpers'
 import { Sheet } from './Sheet'
 import { TimeChips } from './TimeChips'
+import { t } from '../lib/i18n'
 
 type Value = string | boolean
 
@@ -29,6 +31,14 @@ const toColumn = (field: Field, value: Value): unknown => {
   return text
 }
 
+const isMilestoneName = (request: FormRequest, name: string) => request.entity === 'milestone' && name === 'detail'
+
+/** Los hitos de la lista se guardan en castellano y se ven en el idioma de cada uno. */
+const shownValue = (request: FormRequest, name: string) => {
+  const value = (request.record ?? request.defaults)?.[name]
+  return value && isMilestoneName(request, name) ? milestoneName(String(value)) : value
+}
+
 const Photo = ({ path }: { path: string }) => {
   const url = usePhotoUrl(path)
   return url && <img src={url} alt="" className="rounded-xl max-h-48 mt-2" />
@@ -40,7 +50,7 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
   // La definición se fija al abrir para que un refresco no cambie el formulario a medias.
   const [entity] = useState(() => getEntity(request.entity, baby))
   const [values, setValues] = useState<Record<string, Value>>(() => Object.fromEntries(entity.fields.map(field =>
-    [field.name, toInput(field, record ? record[field.name] : defaults?.[field.name] ?? field.initial)])))
+    [field.name, toInput(field, record ? shownValue(request, field.name) : shownValue(request, field.name) ?? field.initial)])))
   const [initialTime] = useState(values.started_at)
   const [photo, setPhoto] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
@@ -61,18 +71,18 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
   const validate = (): string => {
     for (const field of entity.fields) {
       const value = values[field.name]
-      if (field.required && value === '') return `Falta: ${field.label.toLowerCase()}.`
+      if (field.required && value === '') return t('Falta: {0}.', field.label.toLowerCase())
       if (field.past && value) {
         const future = field.type === 'date' ? String(value) > dayKey() : new Date(String(value)) > new Date()
-        if (future) return `${field.label}: no puede ser una fecha futura.`
+        if (future) return t('{0}: no puede ser una fecha futura.', field.label)
       }
     }
     if (entity.range) {
       const [start, end] = entity.range.map(name => String(values[name]))
-      if (end && end < start) return 'El final no puede ser anterior al inicio.'
+      if (end && end < start) return t('El final no puede ser anterior al inicio.')
     }
-    if (request.entity === 'growth' && !values.weight_kg && !values.height_cm && !values.head_cm) return 'Pon al menos una medida.'
-    if (request.entity === 'medication' && values.remind && !values.interval_hours) return 'Para avisar hace falta indicar cada cuántas horas.'
+    if (request.entity === 'growth' && !values.weight_kg && !values.height_cm && !values.head_cm) return t('Pon al menos una medida.')
+    if (request.entity === 'medication' && values.remind && !values.interval_hours) return t('Para avisar hace falta indicar cada cuántas horas.')
     return ''
   }
 
@@ -89,20 +99,21 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
     setError(problem)
     if (problem) return
     if (photo && !canTry()) {
-      setError('Las fotos necesitan conexión. Guárdalo sin foto y añádela después.')
+      setError(t('Las fotos necesitan conexión. Guárdalo sin foto y añádela después.'))
       return
     }
     setSaving(true)
-    let text = 'Guardado'
+    let text = t('Guardado')
     let uploaded: string | null = null
     try {
       const row: Row = Object.fromEntries(entity.fields.map(field => [field.name, toColumn(field, values[field.name])]))
+      if (request.entity === 'milestone') row.detail = milestoneKey(String(row.detail))
       if (photo) {
         uploaded = await uploadPhoto(photo)
         row.photo_path = uploaded
       }
       if (request.entity === 'profile') {
-        const { error: failure } = await supabase.from('baby_profile').upsert({ id: 1, ...row })
+        const { error: failure } = await supabase.from('babies').update(row).eq('id', currentBaby())
         if (failure) throw failure
       } else {
         text = savedText(text, await saveRow(entity.table, record ? row : { ...entity.fixed, ...row }, record?.id))
@@ -119,9 +130,9 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
   }
 
   const handleDelete = async () => {
-    if (!record || !window.confirm('¿Borrar este registro? No se puede deshacer.')) return
+    if (!record || !window.confirm(t('¿Borrar este registro? No se puede deshacer.'))) return
     setSaving(true)
-    let text = 'Borrado'
+    let text = t('Borrado')
     try {
       text = savedText(text, await deleteRow(entity.table, record.id))
     } catch (err) {
@@ -164,9 +175,9 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
       <div key={field.name}>
         <label htmlFor={id} className="text-sm font-medium text-brand-muted">{field.label}</label>
         {field.suggestions && !record && !defaults?.[field.name] && (
-          <select className="field w-full mt-2" aria-label="Elegir de la lista" onChange={e => suggest(field, e.target.value)}
+          <select className="field w-full mt-2" aria-label={t('Elegir de la lista')} onChange={e => suggest(field, e.target.value)}
             value={field.suggestions.some(group => group.options.some(option => option.value === value)) ? String(value) : ''}>
-            <option value="">Elegir de la lista...</option>
+            <option value="">{t('Elegir de la lista...')}</option>
             {field.suggestions.map(group => (
               <optgroup key={group.label} label={group.label}>
                 {group.options.map(option => <option key={option.value} value={option.value}>{option.value}</option>)}
@@ -179,7 +190,7 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
         )}
         {field.type === 'select' && (
           <select {...common} onChange={e => set(field.name, e.target.value)}>
-            <option value="">{field.required ? 'Elige...' : 'Nada'}</option>
+            <option value="">{field.required ? t('Elige...') : t('Nada')}</option>
             {field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         )}
@@ -208,6 +219,7 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
     )
   }
 
+  const author = baby.nameOf(record?.logged_by as string | null)
   return (
     <Sheet title={entity.title} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-5">
@@ -215,19 +227,19 @@ export const RecordForm = ({ request, onClose }: { request: FormRequest; onClose
         {record && 'saved_at' in record && (
           <p className="text-sm text-brand-muted">
             {record.saved_at
-              ? `Apuntado ${[baby.nameOf(record.logged_by as string | null)].filter(Boolean).map(name => `por ${name} `).join('')}(${formatWhen(String(record.saved_at))})`
-              : 'De este registro no se sabe cuándo se apuntó.'}
-            {record.pending ? ' · Sin enviar' : ''}
+              ? author ? t('Apuntado por {0} ({1})', author, formatWhen(String(record.saved_at))) : t('Apuntado ({0})', formatWhen(String(record.saved_at)))
+              : t('De este registro no se sabe cuándo se apuntó.')}
+            {record.pending ? ' · ' : ''}{record.pending ? t('Sin enviar') : ''}
           </p>
         )}
         {record && request.entity !== 'profile' && (
           <button type="button" disabled={saving} onClick={() => void handleDelete()} className="w-full text-red-700 font-medium flex items-center justify-center gap-2 py-2">
-            <Trash2 size={18} /> Borrar
+            <Trash2 size={18} /> {t('Borrar')}
           </button>
         )}
         <div className="sheet-footer">
           {error && <p role="alert" className="text-sm text-red-700 font-medium mb-3">{error}</p>}
-          <button type="submit" disabled={saving} className="btn-primary w-full">{saving ? 'Guardando...' : 'Guardar'}</button>
+          <button type="submit" disabled={saving} className="btn-primary w-full">{saving ? t('Guardando...') : t('Guardar')}</button>
         </div>
       </form>
     </Sheet>

@@ -6,14 +6,17 @@ import { dayKey, formatDuration, formatWhen, minutesBetween } from '../utils/dat
 import { SyncBanner } from '../components/SyncBanner'
 import { deleteRow, errorText, savedText, saveRow, type Row, type Table } from './db'
 import type { EntityId } from './entities'
-import { cached, canTry, flush, getPending, limit, readCache, withPending } from './offline'
+import type { Family, FamilyBaby } from './family'
+import { plural, t } from './i18n'
+import { cached, canTry, currentBaby, flush, getPending, limit, readCache, withPending } from './offline'
+import type { PlusFeature } from './plan'
 import type { Push } from './push'
 import type { Reminder } from './reminders'
 import { supabase } from './supabase'
 
 export interface BabyData {
-  settings: AppSettings | null
-  profile: BabyProfile | null
+  settings: AppSettings
+  profile: BabyProfile
   illnesses: Illness[]
   medications: Medication[]
   appointments: Appointment[]
@@ -25,24 +28,25 @@ export interface BabyData {
 }
 
 async function queryBabyData(): Promise<BabyData> {
-  const [settings, profile, illnesses, medications, appointments, vaccines, shopping, events, milestones, sleeping] = await Promise.all([
-    supabase.from('settings').select('*').order('id').limit(1).maybeSingle(),
-    supabase.from('baby_profile').select('*').maybeSingle(),
-    supabase.from('illnesses').select('*').order('started_on', { ascending: false }),
-    supabase.from('medications').select('*').order('name'),
-    supabase.from('appointments').select('*').order('starts_at'),
-    supabase.from('vaccines').select('*').order('due_on'),
-    supabase.from('shopping_items').select('*').order('created_at'),
-    supabase.from('events').select('*').not('kind', 'in', '(diaper,sleep,milestone)').order('started_at', { ascending: false }).limit(1000),
+  const id = currentBaby()
+  const from = (table: Table) => supabase.from(table).select('*').eq('baby_id', id)
+  const [baby, illnesses, medications, appointments, vaccines, shopping, events, milestones, sleeping] = await Promise.all([
+    supabase.from('babies').select('*').eq('id', id).single(),
+    from('illnesses').order('started_on', { ascending: false }),
+    from('medications').order('name'),
+    from('appointments').order('starts_at'),
+    from('vaccines').order('due_on'),
+    from('shopping_items').order('created_at'),
+    from('events').not('kind', 'in', '(diaper,sleep,milestone)').order('started_at', { ascending: false }).limit(1000),
     // Aparte, para que los primeros no se queden fuera del límite con los años.
-    supabase.from('events').select('*').eq('kind', 'milestone').order('started_at', { ascending: false }).limit(1000),
-    supabase.from('events').select('*').eq('kind', 'sleep').is('ended_at', null).maybeSingle(),
+    from('events').eq('kind', 'milestone').order('started_at', { ascending: false }).limit(1000),
+    from('events').eq('kind', 'sleep').is('ended_at', null).maybeSingle(),
   ])
-  const failed = [settings, profile, illnesses, medications, appointments, vaccines, shopping, events, sleeping].find(r => r.error)
+  const failed = [baby, illnesses, medications, appointments, vaccines, shopping, events, milestones, sleeping].find(r => r.error)
   if (failed?.error) throw failed.error
   return {
-    settings: settings.data,
-    profile: profile.data,
+    settings: baby.data,
+    profile: baby.data,
     illnesses: illnesses.data ?? [],
     medications: medications.data ?? [],
     appointments: appointments.data ?? [],
@@ -91,6 +95,13 @@ export interface BabyContextValue {
   parents: Parent[]
   data: BabyData
   babyName: string
+  family: Family
+  baby: FamilyBaby
+  /** La familia de este bebé tiene Bibis Plus. */
+  plus: boolean
+  openPlus: (feature?: PlusFeature) => void
+  openBabies: () => void
+  reloadFamily: () => Promise<unknown>
   openIllness: Illness | undefined
   reminder: Reminder
   push: Push
@@ -123,7 +134,11 @@ export const isMedicationActive = (medication: Medication) =>
 
 interface ProviderProps {
   user: Parent & { email: string }
-  parents: Parent[]
+  family: Family
+  baby: FamilyBaby
+  reloadFamily: () => Promise<unknown>
+  openPlus: (feature?: PlusFeature) => void
+  openBabies: () => void
   reminder: Reminder
   push: Push
   openForm: (request: FormRequest) => void
@@ -131,7 +146,9 @@ interface ProviderProps {
   children: ReactNode
 }
 
-export function BabyProvider({ user, parents, reminder, push, openForm, openBottle, children }: ProviderProps) {
+export function BabyProvider({ user, family, baby, reminder, push, reloadFamily, openForm, openBottle, openPlus, openBabies, children }: ProviderProps) {
+  const parents = baby.members
+  const { plus } = baby
   const [data, setData] = useState(peekBabyData) // lo último visto, para abrir al instante
   const [failed, setFailed] = useState(false)
   const [offline, setOffline] = useState(false)
@@ -142,7 +159,7 @@ export function BabyProvider({ user, parents, reminder, push, openForm, openBott
   const refresh = useCallback(async () => {
     try {
       const sent = await flush()
-      if (sent > 0) setToast({ ok: true, text: sent === 1 ? 'Enviado lo que faltaba' : `Enviados ${sent} cambios que faltaban` })
+      if (sent > 0) setToast({ ok: true, text: plural(sent, t('Enviado lo que faltaba'), t('Enviados {0} cambios que faltaban', sent)) })
       const [{ value, stale }] = await Promise.all([cached(CACHE, queryBabyData), refreshNext()])
       setData(mergeBabyData(value))
       setOffline(stale)
@@ -179,10 +196,10 @@ export function BabyProvider({ user, parents, reminder, push, openForm, openBott
   if (!data) {
     return failed ? (
       <div className="app-start-message" role="alert">
-        <p>No se pudieron cargar los datos.</p>
-        <button className="btn-secondary mt-3" onClick={() => void refresh()}>Reintentar</button>
+        <p>{t('No se pudieron cargar los datos.')}</p>
+        <button className="btn-secondary mt-3" onClick={() => void refresh()}>{t('Reintentar')}</button>
       </div>
-    ) : <p className="p-10 text-center">Cargando...</p>
+    ) : <p className="p-10 text-center">{t('Cargando...')}</p>
   }
 
   const openIllness = data.illnesses.find(illness => !illness.ended_on)
@@ -201,7 +218,7 @@ export function BabyProvider({ user, parents, reminder, push, openForm, openBott
     const saved = await saveRow(table, row)
     return { ok: true, text: savedText(text, saved), undo: () => void run(async () => {
       await deleteRow(table, saved.id)
-      return { ok: true, text: 'Deshecho' }
+      return { ok: true, text: t('Deshecho') }
     }) }
   })
 
@@ -213,6 +230,10 @@ export function BabyProvider({ user, parents, reminder, push, openForm, openBott
   const nameOf = (userId: string | null) => parents.find(parent => parent.user_id === userId)?.name
 
   const giveMedicine = async (medication: Medication) => {
+    if (!plus) {
+      openPlus('health')
+      return
+    }
     // Se consulta la última dosis al momento, por si la acaba de dar el otro.
     await flush()
     const query = async () => {
@@ -233,16 +254,18 @@ export function BabyProvider({ user, parents, reminder, push, openForm, openBott
       }
     }
     if (!checked) {
-      const seen = last ? `La última que sale en este móvil es de ${formatWhen(last.started_at)}.` : 'En este móvil no sale ninguna dosis.'
-      if (!window.confirm(`Sin conexión no se puede saber si ya le han dado ${medication.name}. ${seen}\n\nPreguntad antes. ¿Apuntar la dosis?`)) return
+      const seen = last ? t('La última que sale en este móvil es de {0}.', formatWhen(last.started_at)) : t('En este móvil no sale ninguna dosis.')
+      if (!window.confirm(t('Sin conexión no se puede saber si ya le han dado {0}. {1}\n\nPreguntad antes. ¿Apuntar la dosis?', medication.name, seen))) return
     }
     if (last) {
       const elapsed = minutesBetween(last.started_at, new Date())
       if (elapsed < (medication.interval_hours ?? 1) * 60) {
         const who = nameOf(last.logged_by)
         const ok = window.confirm(
-          `${medication.name}: la última dosis fue ${formatWhen(last.started_at)}${who ? ` (${who})` : ''}, ` +
-          `hace ${formatDuration(elapsed)}.${medication.interval_hours ? ` Habéis puesto cada ${medication.interval_hours} h.` : ''}\n\n¿Apuntar otra dosis?`)
+          [
+            t('{0}: la última dosis fue {1}, hace {2}.', medication.name, formatWhen(last.started_at) + (who ? ` (${who})` : ''), formatDuration(elapsed)),
+            medication.interval_hours && t('Habéis puesto cada {0} h.', medication.interval_hours),
+          ].filter(Boolean).join(' ') + '\n\n' + t('¿Apuntar otra dosis?'))
         if (!ok) {
           await refresh()
           return
@@ -254,13 +277,13 @@ export function BabyProvider({ user, parents, reminder, push, openForm, openBott
       medication_id: medication.id,
       detail: medication.dose,
       illness_id: medication.illness_id ?? openIllness?.id ?? null,
-    }, `${medication.name} apuntado`)
+    }, t('{0} apuntado', medication.name))
   }
 
   return (
     <BabyContext.Provider value={{
       user, parents, data, reminder, push, version, refresh, openForm, openBottle, quickAdd, quickUpdate, giveMedicine, nameOf, openIllness,
-      babyName: data.settings?.baby_name || 'Abril',
+      babyName: data.settings.name, family, baby, plus, openPlus, openBabies, reloadFamily,
       notify: setToast, offline,
     }}>
       <SyncBanner offline={offline || failed} onRetry={() => void refresh()} />
@@ -268,7 +291,7 @@ export function BabyProvider({ user, parents, reminder, push, openForm, openBott
       {toast && (
         <div role={toast.ok ? 'status' : 'alert'} className={`toast ${toast.ok ? '' : 'toast-error'}`}>
           <span>{toast.text}</span>
-          {toast.undo && <button className="underline font-bold" onClick={toast.undo}>Deshacer</button>}
+          {toast.undo && <button className="underline font-bold" onClick={toast.undo}>{t('Deshacer')}</button>}
         </div>
       )}
     </BabyContext.Provider>

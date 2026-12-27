@@ -1,11 +1,13 @@
 import type { jsPDF } from 'jspdf'
 import type { BabyData } from '../lib/baby'
 import { describeEvent, toEntries } from '../lib/describe'
-import type { BabyEvent, Illness } from '../types'
+import { milestoneName } from '../lib/milestones'
+import type { BabyEvent, BabyProfile, Illness } from '../types'
 import { CHART_WIDTH, decimal, lineChart, TEXT_SIZE, type Chart } from './charts'
 import { dayKey, formatAge, formatDate, formatDay, formatDuration, formatTime, minutesBetween, parseDay } from './dateHelpers'
-import { percentileOf, type Measure } from './growth'
+import { percentileOf, percentileShort, type Measure } from './growth'
 import { groupBy, illnessesIn, MILKS, mlOf, nursingOf, type Report, type Tile } from './report'
+import { t } from '../lib/i18n'
 
 interface ReportSource {
   data: BabyData
@@ -26,12 +28,12 @@ const pdfText = (text: string) => text.replace(/[^\n\x20-\x7E\u00A0-\u00FF]/gu, 
 
 const measure = (value: number | null, unit: string) => value === null ? '-' : `${decimal(value)} ${unit}`
 
-/** Una medida con su percentil de la OMS, si se conoce la fecha de nacimiento. */
-const withPercentile = (event: BabyEvent, key: Measure, unit: string, birth?: string | null) => {
+/** Una medida con su percentil de la OMS, si se conoce la fecha de nacimiento y qué curvas usar. */
+const withPercentile = (event: BabyEvent, key: Measure, unit: string, { birth_date: birth, sex }: BabyProfile) => {
   const value = event[key]
   const age = birth ? Math.floor(minutesBetween(parseDay(birth), event.started_at) / 1440) : -1
-  const percentile = value === null ? null : percentileOf(key, age, value)
-  const text = percentile === null ? '' : percentile < 1 ? ' (P<1)' : percentile > 99 ? ' (P>99)' : ` (P${Math.round(percentile)})`
+  const percentile = value === null || !sex ? null : percentileOf(sex, key, age, value)
+  const text = percentile === null ? '' : ` (P${percentileShort(percentile)})`
   return measure(value, unit) + text
 }
 
@@ -47,58 +49,58 @@ export function buildTables(report: Report, data: BabyData, nameOf: ReportSource
   const add = (table: Table) => { if (table.body.length > 0) tables.push(table) }
 
   add({
-    title: 'Por tipo de leche', head: ['Tipo', 'Tomas', 'Total', '% del biberón'],
+    title: t('Por tipo de leche'), head: [t('Tipo'), t('Tomas'), t('Total'), t('% del biberón')],
     body: MILKS.map(m => ({ ...m, rows: feedings.filter(f => f.milk_type === m.type) })).filter(m => m.rows.length > 0).map(m => m.type === 'Pecho'
       ? [m.label, String(m.rows.length), formatDuration(nursingOf(m.rows)), '-']
       : [m.label, String(m.rows.length), `${mlOf(m.rows)} ml`, `${bottleMl > 0 ? Math.round(mlOf(m.rows) / bottleMl * 100) : 0} %`]),
   })
   const illnesses = illnessesIn(data, range)
   add({
-    title: 'Episodios de salud', head: ['Qué ha tenido', 'Desde', 'Hasta', 'Temp. máxima', 'Notas'], wide: 4,
+    title: t('Episodios de salud'), head: [t('Qué ha tenido'), t('Desde'), t('Hasta'), t('Temp. máxima'), t('Notas')], wide: 4,
     body: illnesses.map(i => {
       const temperatures = data.events.flatMap(e => e.illness_id === i.id && e.temperature !== null ? [e.temperature] : [])
-      return [i.title, formatDay(i.started_on), i.ended_on ? formatDay(i.ended_on) : 'Sigue',
+      return [i.title, formatDay(i.started_on), i.ended_on ? formatDay(i.ended_on) : t('Sigue'),
         temperatures.length > 0 ? measure(Math.max(...temperatures), '°C') : '-', i.notes ?? '']
     }),
   })
   add({
-    title: 'Medicinas dadas', head: ['Medicina', 'Dosis dadas', 'Primera', 'Última'],
+    title: t('Medicinas dadas'), head: [t('Medicina'), t('Dosis dadas'), t('Primera'), t('Última')],
     body: [...groupBy(events.filter(e => e.kind === 'medicine'), e => describeEvent(e, data.medications).title)].map(([name, doses]) => {
       const when = (e: BabyEvent) => `${formatDate(e.started_at)} ${formatTime(e.started_at)}`
       return [name, String(doses.length), when(doses[0]), when(doses[doses.length - 1])]
     }),
   })
   add({
-    title: 'Crecimiento', head: ['Fecha', 'Peso', 'Altura', 'Cabeza'],
-    body: events.filter(e => e.kind === 'growth').map(e => [formatDate(e.started_at), withPercentile(e, 'weight_kg', 'kg', data.profile?.birth_date), withPercentile(e, 'height_cm', 'cm', data.profile?.birth_date), withPercentile(e, 'head_cm', 'cm', data.profile?.birth_date)]),
+    title: t('Crecimiento'), head: [t('Fecha'), t('Peso'), t('Altura'), t('Cabeza')],
+    body: events.filter(e => e.kind === 'growth').map(e => [formatDate(e.started_at), withPercentile(e, 'weight_kg', 'kg', data.profile), withPercentile(e, 'height_cm', 'cm', data.profile), withPercentile(e, 'head_cm', 'cm', data.profile)]),
   })
   add({
-    title: 'Vacunas puestas', head: ['Vacuna', 'Fecha', 'Notas'], wide: 2,
+    title: t('Vacunas puestas'), head: [t('Vacuna'), t('Fecha'), t('Notas')], wide: 2,
     body: data.vaccines.filter(v => v.given_on && inRange(v.given_on)).map(v => [v.name, formatDay(v.given_on!), v.notes ?? '']),
   })
   add({
-    title: 'Citas', head: ['Fecha', 'Cita', 'Qué nos dijeron'], wide: 2,
+    title: t('Citas'), head: [t('Fecha'), t('Cita'), t('Qué nos dijeron')], wide: 2,
     body: data.appointments.filter(a => inRange(dayKey(a.starts_at)) && new Date(a.starts_at) <= now)
       .map(a => [formatDate(a.starts_at), a.title, a.outcome ?? '']),
   })
   add({
-    title: 'Hitos', head: ['Fecha', 'Hito', 'Notas'], wide: 2,
-    body: events.filter(e => e.kind === 'milestone').map(e => [formatDate(e.started_at), e.detail ?? '', e.notes ?? '']),
+    title: t('Hitos'), head: [t('Fecha'), t('Hito'), t('Notas')], wide: 2,
+    body: events.filter(e => e.kind === 'milestone').map(e => [formatDate(e.started_at), milestoneName(e.detail), e.notes ?? '']),
   })
   add({
-    title: 'Día a día',
-    head: ['Fecha', 'Tomas', 'Biberón', ...(withNursing ? ['Pecho'] : []), 'Pañales', 'Con caca', 'Sueño', 'Vitamina D', ...(withBaths ? ['Baño'] : [])],
+    title: t('Día a día'),
+    head: [t('Fecha'), t('Tomas'), t('Biberón'), ...(withNursing ? ['Pecho'] : []), t('Pañales'), t('Con caca'), t('Sueño'), t('Vitamina D'), ...(withBaths ? [t('Baño')] : [])],
     body: days.filter(d => d.feedings.length + d.diapers + d.sleep + d.vitamins.length + d.baths > 0).map(d => [
       formatDay(d.key), String(d.feedings.length || '-'), d.ml > 0 ? `${d.ml} ml` : '-',
       ...(withNursing ? [d.nursing > 0 ? formatDuration(d.nursing) : '-'] : []),
       String(d.diapers || '-'), String(d.poop + d.both || '-'), d.sleep > 0 ? formatDuration(d.sleep) : '-',
       d.vitamins.map(v => formatTime(v.created_at)).join(', ') || '-',
-      ...(withBaths ? [d.baths > 0 ? 'Sí' : '-'] : []),
+      ...(withBaths ? [d.baths > 0 ? t('Sí') : '-'] : []),
     ]),
   })
   if (history) {
     add({
-      title: 'Todos los registros', head: ['Fecha', 'Hora', 'Registro', 'Detalle', 'Desde la anterior', 'Quién', 'Notas'], wide: 6,
+      title: t('Todos los registros'), head: [t('Fecha'), t('Hora'), t('Registro'), t('Detalle'), t('Desde la anterior'), t('Quién'), t('Notas')], wide: 6,
       body: toEntries({ feedings, vitamins, events }, data.medications).map(entry => [
         formatDate(entry.at), formatTime(entry.at), entry.title, entry.detail,
         gaps.has(entry.record.id) ? formatDuration(gaps.get(entry.record.id)!) : '-', nameOf(entry.loggedBy) ?? '-', entry.notes ?? '',
@@ -171,7 +173,7 @@ async function createPdf({ title, lines, name, tiles = [], highlights = [], char
   doc.text(heading, margin, y)
   y += heading.length * 7
   doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(MUTED)
-  for (const line of [...lines, `Generado el ${formatDate(now)} a las ${formatTime(now)}`]) {
+  for (const line of [...lines, t('Generado el {0} a las {1}', formatDate(now), formatTime(now))]) {
     const wrapped: string[] = doc.splitTextToSize(pdfText(line), width)
     doc.text(wrapped, margin, y)
     y += wrapped.length * 5
@@ -200,12 +202,12 @@ async function createPdf({ title, lines, name, tiles = [], highlights = [], char
       if (tile.change) doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(MUTED).text(pdfText(tile.change), x + 3, tileY + 15.8)
     })
     y += Math.ceil(tiles.length / 4) * 21 + 1
-    const note = `Medias de los días con ese dato apuntado, sin contar el día en curso.${tiles.some(t => t.change) ? ' Debajo, la diferencia con el periodo anterior.' : ''}`
+    const note = t('Medias de los días con ese dato apuntado, sin contar el día en curso.') + (tiles.some(tile => tile.change) ? ' ' + t('Debajo, la diferencia con el periodo anterior.') : '')
     doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(MUTED).text(note, margin, y + 1)
     y += 10
   }
   if (highlights.length > 0) {
-    heading2('Lo más destacado')
+    heading2(t('Lo más destacado'))
     y += 2
     doc.setFont('helvetica', 'normal').setFontSize(9.5).setTextColor(60)
     for (const text of highlights) {
@@ -246,7 +248,7 @@ async function createPdf({ title, lines, name, tiles = [], highlights = [], char
       startY: y - 1,
       margin: { left: margin, right: margin, bottom: 18 },
       head: head ? [head] : undefined,
-      body: body.length > 0 ? body.map(row => row.map(pdfText)) : [[{ content: 'Sin registros', colSpan: head?.length ?? 1 }]],
+      body: body.length > 0 ? body.map(row => row.map(pdfText)) : [[{ content: t('Sin registros'), colSpan: head?.length ?? 1 }]],
       theme: 'striped',
       rowPageBreak: 'avoid',
       styles: { fontSize: (head?.length ?? 0) > 6 ? 8 : 9, cellPadding: 1.8, textColor: 60 },
@@ -261,20 +263,20 @@ async function createPdf({ title, lines, name, tiles = [], highlights = [], char
   for (let page = 1; page <= pages; page++) {
     doc.setPage(page)
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(130)
-    doc.text(`Página ${page} de ${pages}`, margin + width, pageHeight - 8, { align: 'right' })
+    doc.text(t('Página {0} de {1}', page, pages), margin + width, pageHeight - 8, { align: 'right' })
   }
   return new File([doc.output('blob')], `${name}-${dayKey(now)}.pdf`, { type: 'application/pdf' })
 }
 
 const born = ({ profile }: BabyData, at?: Date) =>
-  profile?.birth_date ? [`Nacida el ${formatDay(profile.birth_date)} (${formatAge(profile.birth_date, at)})`] : []
+  profile.birth_date ? [t('Fecha de nacimiento: {0} ({1})', formatDay(profile.birth_date), formatAge(profile.birth_date, at))] : []
 
 export async function createReportFile({ report, data, babyName, nameOf, history }: ReportSource & { report: Report; history: boolean }): Promise<File> {
   const { range, tiles, highlights, charts } = report
   return createPdf({
-    title: `Reporte de ${babyName}`,
-    lines: [...born(data), `Del ${formatDay(range.from)} al ${formatDay(range.to)}`],
-    name: `reporte-${slugify(babyName)}-${range.from}`,
+    title: t('Reporte de {0}', babyName),
+    lines: [...born(data), t('Del {0} al {1}', formatDay(range.from), formatDay(range.to))],
+    name: `${slugify(t('Reportes'))}-${slugify(babyName)}-${range.from}`,
     tiles, highlights, charts, tables: buildTables(report, data, nameOf, history),
   })
 }
@@ -285,18 +287,18 @@ export async function createIllnessFile({ illness, data, babyName, nameOf }: Rep
   const when = (e: BabyEvent) => [formatDate(e.started_at), formatTime(e.started_at)]
   const { profile } = data
   const summary = [
-    ['Desde', formatDay(illness.started_on)],
-    ['Hasta', illness.ended_on ? formatDay(illness.ended_on) : 'Sigue mala'],
-    ['Temperatura máxima', temperatures.length > 0 ? measure(Math.max(...temperatures.map(e => e.temperature ?? 0)), '°C') : '-'],
-    ['Alergias', profile?.allergies || 'Sin indicar'],
+    [t('Desde'), formatDay(illness.started_on)],
+    [t('Hasta'), illness.ended_on ? formatDay(illness.ended_on) : t('Sigue')],
+    [t('Temperatura máxima'), temperatures.length > 0 ? measure(Math.max(...temperatures.map(e => e.temperature ?? 0)), '°C') : '-'],
+    [t('Alergias'), profile.allergies || t('Sin indicar')],
   ]
-  if (illness.notes) summary.push(['Notas', illness.notes])
+  if (illness.notes) summary.push([t('Notas'), illness.notes])
   const tables: Table[] = [
-    { title: 'Resumen', body: summary },
-    { title: 'Temperaturas', head: ['Fecha', 'Hora', 'Temperatura', 'Notas'], wide: 3, body: temperatures.map(e => [...when(e), measure(e.temperature, '°C'), e.notes ?? '']) },
-    { title: 'Síntomas', head: ['Fecha', 'Hora', 'Síntoma', 'Notas'], wide: 3, body: events.filter(e => e.kind === 'symptom').map(e => [...when(e), e.detail ?? '', e.notes ?? '']) },
+    { title: t('Resumen'), body: summary },
+    { title: t('Temperaturas'), head: [t('Fecha'), t('Hora'), t('Temperatura'), t('Notas')], wide: 3, body: temperatures.map(e => [...when(e), measure(e.temperature, '°C'), e.notes ?? '']) },
+    { title: t('Síntomas'), head: [t('Fecha'), t('Hora'), t('Síntoma'), t('Notas')], wide: 3, body: events.filter(e => e.kind === 'symptom').map(e => [...when(e), e.detail ?? '', e.notes ?? '']) },
     {
-      title: 'Medicinas dadas', head: ['Fecha', 'Hora', 'Medicina', 'Cantidad', 'Quién', 'Notas'], wide: 5,
+      title: t('Medicinas dadas'), head: [t('Fecha'), t('Hora'), t('Medicina'), t('Cantidad'), t('Quién'), t('Notas')], wide: 5,
       body: events.filter(e => e.kind === 'medicine').map(e => {
         const { title, detail } = describeEvent(e, data.medications)
         return [...when(e), title, detail || '-', nameOf(e.logged_by) ?? '-', e.notes ?? '']
@@ -306,15 +308,15 @@ export async function createIllnessFile({ illness, data, babyName, nameOf }: Rep
   const appointments = data.appointments.filter(a => a.illness_id === illness.id)
   if (appointments.length > 0) {
     tables.push({
-      title: 'Citas', head: ['Fecha', 'Cita', 'Preguntas', 'Qué nos dijeron'], wide: 3,
+      title: t('Citas'), head: [t('Fecha'), t('Cita'), t('Preguntas'), t('Qué nos dijeron')], wide: 3,
       body: appointments.map(a => [`${formatDate(a.starts_at)} ${formatTime(a.starts_at)}`, a.title, a.questions ?? '', a.outcome ?? '']),
     })
   }
   const chart = temperatures.length > 1
-    ? lineChart('Temperatura', '°C', temperatures.map(e => ({ at: e.started_at, value: e.temperature! })))
+    ? lineChart(t('Temperatura'), '°C', temperatures.map(e => ({ at: e.started_at, value: e.temperature! })))
     : null
   return createPdf({
-    title: `${babyName}: ${illness.title}`, lines: born(data), name: `salud-${slugify(babyName)}-${slugify(illness.title)}`,
+    title: `${babyName}: ${illness.title}`, lines: born(data), name: `${slugify(t('Salud'))}-${slugify(babyName)}-${slugify(illness.title)}`,
     charts: chart ? [chart] : [], tables,
   })
 }

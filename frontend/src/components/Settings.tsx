@@ -1,40 +1,38 @@
 import { useState } from 'react'
 import { Clock, User } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { DEFAULT_INTERVAL_MINUTES, type AppSettings } from '../types'
+import type { AppSettings } from '../types'
+import { t } from '../lib/i18n'
 
 interface SettingsProps {
-  settings: AppSettings | null
-  onSaved: (settings: AppSettings) => void
+  settings: AppSettings
+  onSaved: () => void
 }
 
 export const Settings = ({ settings, onSaved }: SettingsProps) => {
-  const [babyName, setBabyName] = useState(settings?.baby_name ?? '')
-  const [interval, setInterval] = useState(String(settings?.interval_minutes ?? DEFAULT_INTERVAL_MINUTES))
+  const [babyName, setBabyName] = useState(settings.name)
+  const [interval, setInterval] = useState(String(settings.interval_minutes))
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
   const saveSettings = async (e: React.FormEvent) => {
     e.preventDefault()
     if (saving) return
-    const values = { baby_name: babyName.trim(), interval_minutes: Number(interval) }
-    if (!values.baby_name) {
-      setMessage({ ok: false, text: 'Escribe el nombre del bebé.' })
+    const values = { name: babyName.trim(), interval_minutes: Number(interval) }
+    if (!values.name) {
+      setMessage({ ok: false, text: t('Escribe el nombre del bebé.') })
       return
     }
     setSaving(true)
     setMessage(null)
     try {
-      // Se modifica la fila existente para no crear otra al cambiar el nombre.
-      const table = supabase.from('settings')
-      const query = settings ? table.update(values).eq('id', settings.id) : table.insert(values)
-      const { data, error } = await query.select('id,baby_name,interval_minutes').maybeSingle()
+      const { data, error } = await supabase.from('babies').update(values).eq('id', settings.id).select('id').maybeSingle()
       if (error || !data) throw error ?? new Error('Supabase no ha permitido el cambio')
-      onSaved(data)
-      setMessage({ ok: true, text: 'Ajustes guardados correctamente' })
+      onSaved()
+      setMessage({ ok: true, text: t('Ajustes guardados correctamente') })
     } catch (error) {
       console.error('Error al guardar ajustes:', error)
-      setMessage({ ok: false, text: 'No se pudieron guardar los ajustes. Inténtalo de nuevo.' })
+      setMessage({ ok: false, text: t('No se pudieron guardar los ajustes. Inténtalo de nuevo.') })
     } finally {
       setSaving(false)
     }
@@ -44,7 +42,7 @@ export const Settings = ({ settings, onSaved }: SettingsProps) => {
       <form className="card space-y-6" onSubmit={saveSettings}>
         <div className="flex flex-col">
           <label htmlFor="baby-name" className="flex items-center gap-2 mb-2 font-medium text-brand-muted">
-            <User size={18} /> Nombre del bebé
+            <User size={18} /> {t('Nombre del bebé')}
           </label>
           <input
             id="baby-name"
@@ -54,13 +52,12 @@ export const Settings = ({ settings, onSaved }: SettingsProps) => {
             value={babyName}
             onChange={e => setBabyName(e.target.value)}
             className="field"
-            placeholder="Ej: Abril"
           />
         </div>
 
         <div className="flex flex-col">
           <label htmlFor="default-interval" className="flex items-center gap-2 mb-2 font-medium text-brand-muted">
-            <Clock size={18} /> Intervalo entre tomas (minutos)
+            <Clock size={18} /> {t('Intervalo entre tomas (minutos)')}
           </label>
           <input
             id="default-interval"
@@ -82,7 +79,7 @@ export const Settings = ({ settings, onSaved }: SettingsProps) => {
         )}
 
         <button type="submit" disabled={saving} className="btn-primary w-full">
-          {saving ? 'Guardando...' : 'Guardar ajustes'}
+          {saving ? t('Guardando...') : t('Guardar ajustes')}
         </button>
       </form>
   )

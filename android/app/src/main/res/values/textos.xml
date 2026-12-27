@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="canal_alarma">Feeding alarm</string>
+    <string name="canal_avisos">Feeding reminders</string>
+    <string name="aviso_titulo">Time for a feeding!</string>
+    <string name="aviso_texto">The next feeding is due.</string>
+    <string name="aviso_texto_bebe">%1$s: the next feeding is due.</string>
+    <string name="alarma_titulo">Feeding time!</string>
+    <string name="alarma_titulo_bebe">%1$s: feeding time!</string>
+    <string name="alarma_prueba">Alarm test</string>
+    <string name="alarma_abrir">Tap to open</string>
+    <string name="alarma_parar">Stop alarm</string>
+    <string name="navegador_antiguo">This device\'s built-in browser is out of date and Bibis wouldn\'t display properly.</string>
+    <string name="navegador_actualizar">Update “Android System WebView”</string>
+    <string name="sin_conexion">Bibis needs a connection the first time.</string>
+    <string name="reintentar">Try again</string>
+    <string name="no_guardado">Not saved.</string>
+    <string name="guardado">Saved: %1$s</string>
+    <string name="guardado_error">The file couldn\'t be saved.</string>
+    <string name="sin_app">There\'s no app to open it.</string>
+    <string name="compra_error">The purchase couldn\'t be opened. Try again later.</string>
+</resources>

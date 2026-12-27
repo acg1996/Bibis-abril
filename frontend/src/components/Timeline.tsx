@@ -6,6 +6,7 @@ import type { Entry } from '../lib/describe'
 import type { Row } from '../lib/db'
 import type { EntityId } from '../lib/entities'
 import { formatDate, formatTime } from '../utils/dateHelpers'
+import { t } from '../lib/i18n'
 
 const ICONS: Partial<Record<EntityId, [LucideIcon, string]>> = {
   feeding: [Milk, 'text-brand-accent'],
@@ -36,7 +37,7 @@ export const Timeline = ({ entries, showDate, empty }: { entries: Entry[]; showD
               <Icon size={20} className={`${color} shrink-0`} />
               <span className="flex-1 min-w-0">
                 <span className="block font-bold">{entry.title}</span>
-                <span className="block text-sm text-brand-muted">{[entry.detail, who, 'pending' in entry.record && 'Sin enviar'].filter(Boolean).join(' · ')}</span>
+                <span className="block text-sm text-brand-muted">{[entry.detail, who, 'pending' in entry.record && t('Sin enviar')].filter(Boolean).join(' · ')}</span>
                 {entry.notes && <span className="block text-sm break-words">{entry.notes}</span>}
               </span>
               <time dateTime={entry.at} className="text-sm font-medium text-right">

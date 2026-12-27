@@ -29,12 +29,12 @@ final class Alarms {
         return context.getSharedPreferences("bibis", Context.MODE_PRIVATE);
     }
 
-    /** Apunta la próxima toma y programa lo que toque. La misma llamada repetida no cambia nada. */
-    static synchronized void set(Context context, String feeding, long due, boolean ring) {
+    /** Apunta la próxima toma y programa lo que toque. La misma llamada repetida no cambia nada. `baby`, solo si hay varios. */
+    static synchronized void set(Context context, String feeding, long due, boolean ring, String baby) {
         SharedPreferences saved = store(context);
         // Parada aquí: aunque el servidor aún no lo sepa, no vuelve a sonar.
         boolean rings = ring && !feeding.equals(saved.getString("parada", ""));
-        saved.edit().putString("toma", feeding).putLong("hora", due).putBoolean("suena", rings).apply();
+        saved.edit().putString("toma", feeding).putLong("hora", due).putBoolean("suena", rings).putString("bebe", baby).apply();
         program(context);
         String ringing = AlarmService.ringing;
         if (ringing != null && !ringing.equals(TEST) && !(rings && ringing.equals(feeding))) AlarmService.stop(context);
@@ -131,28 +131,35 @@ final class Alarms {
 
     static void forget(Context context) {
         SharedPreferences saved = store(context);
-        saved.edit().clear().commit();
+        String language = saved.getString("idioma", null);
+        saved.edit().clear().putString("idioma", language).commit();
         program(context);
         context.getSystemService(AlarmManager.class).cancel(ringIntent(context, ""));
         AlarmService.stop(context);
     }
 
+    /** De quién es la próxima toma, o vacío si solo hay un bebé. */
+    static String baby(Context context) {
+        return store(context).getString("bebe", "");
+    }
+
     static void createChannels(Context context) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        NotificationChannel alarm = new NotificationChannel(CHANNEL_ALARM, "Alarma de la toma", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel alarm = new NotificationChannel(CHANNEL_ALARM, Texts.get(context, R.string.canal_alarma), NotificationManager.IMPORTANCE_HIGH);
         alarm.setSound(null, null); // el sonido lo pone AlarmService, con el volumen de las alarmas
         alarm.enableVibration(false);
         alarm.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         manager.createNotificationChannel(alarm);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL_NOTICE, "Avisos de la toma", NotificationManager.IMPORTANCE_HIGH));
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL_NOTICE, Texts.get(context, R.string.canal_avisos), NotificationManager.IMPORTANCE_HIGH));
     }
 
     private static void notice(Context context) {
         createChannels(context);
+        String baby = baby(context);
         context.getSystemService(NotificationManager.class).notify(NOTICE_ID, new Notification.Builder(context, CHANNEL_NOTICE)
                 .setSmallIcon(R.drawable.aviso)
-                .setContentTitle("¡Hora del bibi!")
-                .setContentText("Ya toca la próxima toma.")
+                .setContentTitle(Texts.get(context, R.string.aviso_titulo))
+                .setContentText(baby.isEmpty() ? Texts.get(context, R.string.aviso_texto) : Texts.get(context, R.string.aviso_texto_bebe, baby))
                 .setContentIntent(openApp(context))
                 .setAutoCancel(true)
                 .build());

@@ -15,6 +15,17 @@ interface AndroidApp {
   status: () => string
   fix: (what: string) => void
   test: () => void
+  /** Pregunta ya al servidor por la próxima toma. */
+  sync: () => void
+  setLanguage: (language: string) => void
+  /** Precios de Google Play, en JSON. Cuando llegan se lanza `bibis-precios`. */
+  prices: () => string
+  /** Al comprar se lanza `bibis-compra`. */
+  buy: (plan: string, userId: string) => void
+  /** Compras que el servidor aún no ha confirmado, en JSON. */
+  purchases: () => string
+  purchaseConfirmed: (token: string) => void
+  manageSubscription: () => void
   look: (color: string, dark: boolean) => void
   beginFile: (name: string, type: string) => void
   addToFile: (base64: string) => void
@@ -57,6 +68,8 @@ export async function saveInAndroid(file: File) {
 
 export interface AndroidStatus {
   notifications: boolean
+  /** Permiso de alarmas exactas. */
+  exact: boolean
   fullScreen: boolean
   battery: boolean
   volume: boolean

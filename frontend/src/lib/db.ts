@@ -1,10 +1,11 @@
 import { addDays, dayKey, isToday, startOfDay } from '../utils/dateHelpers'
 import type { BabyEvent, Feeding, VitaminDLog } from '../types'
-import { cached, canTry, limit, readCache, submit, trimCache, withPending } from './offline'
+import { cached, canTry, currentBaby, limit, readCache, submit, trimCache, withPending } from './offline'
 import { supabase } from './supabase'
+import { t } from './i18n'
 
 export type Table = 'feedings' | 'vitamin_d' | 'events' | 'illnesses' | 'medications' | 'appointments'
-  | 'vaccines' | 'shopping_items' | 'baby_profile'
+  | 'vaccines' | 'shopping_items' | 'babies'
 
 export type Row = Record<string, unknown>
 
@@ -25,15 +26,16 @@ export async function deleteRow(table: Table, id: string): Promise<Saved> {
 }
 
 export const savedText = (text: string, { pending }: Saved) =>
-  pending ? `${text}. Está en el móvil: se enviará al volver la conexión` : text
+  pending ? t('{0}. Está en el móvil: se enviará al volver la conexión', text) : text
 
 export const errorText = (error: unknown) => {
   const code = (error as { code?: string }).code
-  if (code === '23505') return 'Ya hay uno en curso. Termínalo antes de empezar otro.'
-  if (code === '23503') return 'Tiene registros asociados y no se puede borrar. Puedes desactivarlo.'
-  if (code === '23514') return 'Hay algún dato que no es válido. Revísalo.'
-  if (code === 'gone') return 'Ese registro ya no existe: alguien lo ha borrado.'
-  return 'No se pudo guardar. Comprueba la conexión e inténtalo de nuevo.'
+  if (code === '23505') return t('Ya hay uno en curso. Termínalo antes de empezar otro.')
+  if (code === '23503') return t('Tiene registros asociados y no se puede borrar. Puedes desactivarlo.')
+  if (code === '23514') return t('Hay algún dato que no es válido. Revísalo.')
+  if (code === '42501') return t('No se ha podido guardar: hace falta Bibis Plus o ya no estás en la familia de este bebé.')
+  if (code === 'gone') return t('Ese registro ya no existe: alguien lo ha borrado.')
+  return t('No se pudo guardar. Comprueba la conexión e inténtalo de nuevo.')
 }
 
 export interface DayRecords {
@@ -45,11 +47,12 @@ export interface DayRecords {
 async function queryDay(day: Date): Promise<DayRecords> {
   const start = startOfDay(day).toISOString()
   const end = startOfDay(addDays(day, 1)).toISOString()
+  const baby = currentBaby()
   const [feedings, vitamins, events] = await Promise.all([
-    supabase.from('feedings').select('*').gte('created_at', start).lt('created_at', end),
-    supabase.from('vitamin_d').select('*').eq('took', true).gte('created_at', start).lt('created_at', end),
+    supabase.from('feedings').select('*').eq('baby_id', baby).gte('created_at', start).lt('created_at', end),
+    supabase.from('vitamin_d').select('*').eq('baby_id', baby).eq('took', true).gte('created_at', start).lt('created_at', end),
     // Incluye el sueño que empezó el día anterior.
-    supabase.from('events').select('*').lt('started_at', end)
+    supabase.from('events').select('*').eq('baby_id', baby).lt('started_at', end)
       .or(`started_at.gte."${start}",and(kind.eq.sleep,ended_at.gt."${start}"),and(kind.eq.sleep,ended_at.is.null)`),
   ])
   const error = feedings.error ?? vitamins.error ?? events.error
@@ -94,11 +97,12 @@ const PAGE_SIZE = 1000
 const PAGE_MS = 20000
 
 /** Supabase devuelve como mucho 1000 filas por consulta: se piden por páginas. */
-export async function fetchAll<T>(table: Table | 'settings', dateColumn: string, from: Date | null, to?: Date): Promise<T[]> {
+export async function fetchAll<T>(table: Table, dateColumn: string, from: Date | null, to?: Date): Promise<T[]> {
   if (!navigator.onLine) throw new Error('Sin conexión')
+  const baby = currentBaby()
   const rows: T[] = []
   while (true) {
-    let query = supabase.from(table).select('*')
+    let query = supabase.from(table).select('*').eq('baby_id', baby)
     if (from) query = query.gte(dateColumn, from.toISOString())
     if (to) query = query.lt(dateColumn, to.toISOString())
     const { data, error } = await limit(query

@@ -15,6 +15,8 @@ Aplicación web para que los padres de **Abril** lleven juntos su día a día: t
 - Avisos y alarmas en el móvil aunque la app esté cerrada, para uno mismo o para el otro padre
 - App de Android con alarma de despertador, y alarma en el Reloj del iPhone mediante un atajo (Más > Ajustes)
 
+> La rama `feature/version-comercial` lleva la versión para otras familias. Cómo probarla y qué falta: [comercial/README.md](comercial/README.md).
+
 ## Tech Stack
 
 - **Frontend**: React 19 + TypeScript + Vite

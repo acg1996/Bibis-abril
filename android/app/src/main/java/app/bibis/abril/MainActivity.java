@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     private static final int PICK = 1, SAVE = 2;
     private static WeakReference<MainActivity> open = new WeakReference<>(null);
 
+    Purchases purchases;
     private FrameLayout root;
     private WebView web;
     private ValueCallback<Uri[]> picking;
@@ -60,6 +61,7 @@ public class MainActivity extends Activity {
         Alarms.program(this);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
+        purchases = new Purchases(this);
         root = new FrameLayout(this);
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
@@ -84,8 +86,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         if (outdated()) {
-            showMessage("El navegador interno de esta tableta es antiguo y Bibis no se vería bien.",
-                    "market://details?id=com.google.android.webview", "Actualizar «Android System WebView»");
+            showMessage(Texts.get(this, R.string.navegador_antiguo),
+                    "market://details?id=com.google.android.webview", Texts.get(this, R.string.navegador_actualizar));
         } else {
             web.loadUrl(BuildConfig.URL);
         }
@@ -96,7 +98,14 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        purchases.refresh();
+    }
+
+    @Override
     protected void onDestroy() {
+        purchases.close();
         if (open.get() == this) open.clear();
         if (web != null) web.destroy();
         web = null;
@@ -123,7 +132,9 @@ public class MainActivity extends Activity {
         /** Dentro solo se abre Bibis: así ninguna otra página puede usar las alarmas. */
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            if (request.getUrl().toString().startsWith(BuildConfig.URL)) return false;
+            // Los textos legales, en el navegador: aquí no habría forma de volver.
+            String url = request.getUrl().toString();
+            if (url.startsWith(BuildConfig.URL) && !url.startsWith(BuildConfig.URL + "legal/")) return false;
             launch(new Intent(Intent.ACTION_VIEW, request.getUrl()));
             return true;
         }
@@ -131,7 +142,7 @@ public class MainActivity extends Activity {
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (!request.isForMainFrame()) return;
-            showMessage("Bibis necesita conexión la primera vez.", BuildConfig.URL, "Reintentar");
+            showMessage(Texts.get(MainActivity.this, R.string.sin_conexion), BuildConfig.URL, Texts.get(MainActivity.this, R.string.reintentar));
         }
 
         /** Android puede cerrar la página para liberar memoria: se vuelve a abrir. */
@@ -180,25 +191,25 @@ public class MainActivity extends Activity {
             Uri target = result == RESULT_OK && data != null ? data.getData() : null;
             if (target == null) {
                 file.delete();
-                toast("No se ha guardado.");
+                toast(R.string.no_guardado);
                 return;
             }
             new Thread(() -> {
-                String message = "Guardado: " + saving;
+                int message = R.string.guardado;
                 try (InputStream input = new FileInputStream(file); OutputStream output = getContentResolver().openOutputStream(target)) {
                     byte[] part = new byte[65536];
                     for (int read; (read = input.read(part)) > 0; ) output.write(part, 0, read);
                 } catch (Exception error) {
-                    message = "No se pudo guardar el archivo.";
+                    message = R.string.guardado_error;
                 }
                 file.delete();
-                toast(message);
+                toast(message, saving);
             }).start();
         }
     }
 
-    private void toast(String text) {
-        runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_LONG).show());
+    void toast(int text, Object... values) {
+        runOnUiThread(() -> Toast.makeText(this, Texts.get(this, text, values), Toast.LENGTH_LONG).show());
     }
 
     private boolean launch(Intent intent, int request) {
@@ -206,28 +217,30 @@ public class MainActivity extends Activity {
             startActivityForResult(intent, request);
             return true;
         } catch (ActivityNotFoundException missing) {
-            toast("No hay ninguna app para abrirlo.");
+            toast(R.string.sin_app);
             return false;
         }
     }
 
-    private void launch(Intent intent) {
+    void launch(Intent intent) {
         launch(intent, 0);
     }
 
     /** Abre el ajuste de Android que falta para que la alarma no falle. */
-    @SuppressLint("BatteryLife")
     void fix(String what) {
         Uri app = Uri.parse("package:" + getPackageName());
         switch (what) {
             case "notifications":
                 launch(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
                 break;
+            case "exact":
+                if (Build.VERSION.SDK_INT >= 31) launch(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app));
+                break;
             case "fullScreen":
                 if (Build.VERSION.SDK_INT >= 34) launch(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, app));
                 break;
             case "battery":
-                launch(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app));
+                launch(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
                 break;
             case "volume":
                 AudioManager audio = getSystemService(AudioManager.class);

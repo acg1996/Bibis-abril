@@ -1,5 +1,7 @@
-import { addDays, dayKey, formatAge, formatDate, formatTime, minutesBetween, parseDay } from './dateHelpers'
-import { MAX_AGE_DAYS, MONTH_DAYS, percentileOf, percentileText, valueAt, type Measure } from './growth'
+import { number, t } from '../lib/i18n'
+import type { Sex } from '../types'
+import { addDays, dayKey, formatAge, formatDate, formatShortDate, formatTime, minutesBetween, parseDay } from './dateHelpers'
+import { MAX_AGE_DAYS, MONTH_DAYS, percentileOf, percentileShort, percentileText, valueAt, type Measure } from './growth'
 
 /**
  * Las gráficas se describen con formas simples en un lienzo de 320 de ancho.
@@ -30,7 +32,7 @@ export const COLORS = { clay: '#BE6444', blue: '#2a78d6', green: '#1baf7a', viol
 export const GRID = '#ECE8DC'
 const PAD = { left: 34, right: 10, top: 18, bottom: 20 }
 
-export const decimal = (value: number, digits = 3) => String(Number(value.toFixed(digits))).replace('.', ',')
+export const decimal = (value: number, digits = 3) => number(Number(value.toFixed(digits)))
 
 const niceStep = (range: number, whole = false) => {
   const power = 10 ** Math.floor(Math.log10(range / 3))
@@ -102,7 +104,7 @@ export function barChart({ title, subtitle, series, buckets, format, whole, sele
       from: PAD.left + slot * i, to: PAD.left + slot * (i + 1), label: `${b.long}: ${format(totals[i])}`, text: detail(b.values),
     })),
     table: {
-      head: ['', ...(used.length > 1 ? used.map(s => s.label) : []), 'Total'],
+      head: ['', ...(used.length > 1 ? used.map(s => s.label) : []), t('Total')],
       rows: buckets.map((b, i) => [b.long, ...(used.length > 1 ? used.map(s => format(b.values[s.i])) : []), format(totals[i])]),
     },
   }
@@ -125,7 +127,7 @@ export function lineChart(title: string, unit: string, points: { at: string; val
   const right = CHART_WIDTH - PAD.right - 6
   const x = (t: number) => t1 === t0 ? (PAD.left + right) / 2 : PAD.left + 6 + (t - t0) / (t1 - t0) * (right - PAD.left - 6)
   const y = (v: number) => bottom - (v - low) / (high - low) * (bottom - PAD.top)
-  const label = (at: string) => t1 - t0 < 2 * 86400000 && t1 !== t0 ? `${formatDate(at).slice(0, 5)} ${formatTime(at)}` : formatDate(at)
+  const label = (at: string) => t1 - t0 < 2 * 86400000 && t1 !== t0 ? `${formatShortDate(at)} ${formatTime(at)}` : formatDate(at)
   const shapes: Shape[] = []
   for (let tick = low; tick <= high + step / 2; tick += step) {
     shapes.push({ t: 'line', points: [[PAD.left, y(tick)], [CHART_WIDTH - PAD.right, y(tick)]], stroke: GRID, width: 1 })
@@ -144,7 +146,7 @@ export function lineChart(title: string, unit: string, points: { at: string; val
       from: i === 0 ? 0 : (xs[i - 1] + xs[i]) / 2, to: i === end ? CHART_WIDTH : (xs[i] + xs[i + 1]) / 2,
       label: `${decimal(p.value)} ${unit}`, text: `${formatDate(p.at)}, ${formatTime(p.at)}`,
     })),
-    table: { head: ['Fecha', title], rows: points.map(p => [`${formatDate(p.at)}, ${formatTime(p.at)}`, `${decimal(p.value)} ${unit}`]) },
+    table: { head: [t('Fecha'), title], rows: points.map(p => [`${formatDate(p.at)}, ${formatTime(p.at)}`, `${decimal(p.value)} ${unit}`]) },
   }
 }
 
@@ -152,8 +154,8 @@ export function lineChart(title: string, unit: string, points: { at: string; val
 const CURVES = [[3, -1.880794], [15, -1.036433], [50, 0], [85, 1.036433], [97, 1.880794]] as const
 export const CURVE = '#B8AFA0'
 
-/** Una medida sobre las curvas de la OMS para niñas. Devuelve null si no hay nada dentro de los dos primeros años. */
-export function growthChart(title: string, unit: string, measure: Measure, points: { at: string; value: number }[], birth: string): Chart | null {
+/** Una medida sobre las curvas de la OMS. Devuelve null si no hay nada dentro de los dos primeros años. */
+export function growthChart(title: string, unit: string, measure: Measure, points: { at: string; value: number }[], birth: string, sex: Sex): Chart | null {
   const start = parseDay(birth)
   const age = (at: string) => Math.floor(minutesBetween(start, at) / 1440)
   const shown = points.filter(p => age(p.at) >= 0 && age(p.at) <= MAX_AGE_DAYS)
@@ -164,8 +166,8 @@ export function growthChart(title: string, unit: string, measure: Measure, point
   const ages = shown.map(p => age(p.at))
   const values = shown.map(p => p.value)
   const lastDay = Math.min(MAX_AGE_DAYS, Math.max(91, ages[ages.length - 1] * 1.25))
-  const lowest = Math.min(valueAt(measure, 0, CURVES[0][1]), ...values)
-  const highest = Math.max(valueAt(measure, lastDay, CURVES[4][1]), ...values)
+  const lowest = Math.min(valueAt(sex, measure, 0, CURVES[0][1]), ...values)
+  const highest = Math.max(valueAt(sex, measure, lastDay, CURVES[4][1]), ...values)
   const step = niceStep(highest - lowest)
   const low = Math.floor(lowest / step) * step
   const high = Math.ceil(highest / step) * step
@@ -177,7 +179,7 @@ export function growthChart(title: string, unit: string, measure: Measure, point
     shapes.push(text(PAD.left - 6, y(tick) + 3.5, decimal(tick), 'end'))
   }
   for (const [name, z] of CURVES) {
-    const line = Array.from({ length: 41 }, (_, i): [number, number] => [x(lastDay * i / 40), y(valueAt(measure, lastDay * i / 40, z))])
+    const line = Array.from({ length: 41 }, (_, i): [number, number] => [x(lastDay * i / 40), y(valueAt(sex, measure, lastDay * i / 40, z))])
     shapes.push({ t: 'line', points: line, stroke: CURVE, width: name === 50 ? 2 : 1 })
     shapes.push(text(right + 4, line[40][1] + 3.5, `P${name}`, 'start'))
   }
@@ -185,20 +187,20 @@ export function growthChart(title: string, unit: string, measure: Measure, point
   const weekly = lastDay <= 120
   const unitDays = weekly ? 28 : MONTH_DAYS * Math.ceil(lastDay / MONTH_DAYS / 6)
   for (let day = 0; day <= lastDay; day += unitDays) {
-    shapes.push(text(x(day), height - 5, day === 0 ? 'Nace' : weekly ? `${day / 7} sem` : `${Math.round(day / MONTH_DAYS)} m`))
+    shapes.push(text(x(day), height - 5, day === 0 ? t('Nace') : weekly ? t('{0} sem', day / 7) : `${Math.round(day / MONTH_DAYS)} m`))
   }
   const xs = ages.map(x)
   const end = shown.length - 1
   if (end > 0) shapes.push({ t: 'line', points: shown.map((p, i): [number, number] => [xs[i], y(p.value)]), stroke: COLORS.clay, width: 2 })
   shown.forEach((p, i) => shapes.push({ t: 'dot', x: xs[i], y: y(p.value), r: 4, fill: COLORS.clay }))
-  const percentile = (i: number) => percentileText(percentileOf(measure, ages[i], values[i])!)
+  const percentile = (i: number) => percentileOf(sex, measure, ages[i], values[i])!
   return {
-    title, subtitle: `${unit}, sobre los percentiles de la OMS para niñas`, height, shapes, legend: [], axis: 'x', selected: end,
+    title, subtitle: sex === 'f' ? t('{0}, sobre los percentiles de la OMS para niñas', unit) : t('{0}, sobre los percentiles de la OMS para niños', unit), height, shapes, legend: [], axis: 'x', selected: end,
     hits: shown.map((p, i) => ({
       from: i === 0 ? 0 : (xs[i - 1] + xs[i]) / 2, to: i === end ? CHART_WIDTH : (xs[i] + xs[i + 1]) / 2,
-      label: `${decimal(p.value)} ${unit}`, text: `${percentile(i)} · ${formatDate(p.at)}, ${formatAge(birth, new Date(p.at)) || 'al nacer'}`,
+      label: `${decimal(p.value)} ${unit}`, text: `${percentileText(percentile(i))} · ${formatDate(p.at)}, ${formatAge(birth, new Date(p.at)) || t('al nacer')}`,
     })),
-    table: { head: ['Fecha', title, 'Percentil'], rows: shown.map((p, i) => [formatDate(p.at), `${decimal(p.value)} ${unit}`, percentile(i).replace('Percentil ', '')]) },
+    table: { head: [t('Fecha'), title, t('Percentil')], rows: shown.map((p, i) => [formatDate(p.at), `${decimal(p.value)} ${unit}`, percentileShort(percentile(i))]) },
   }
 }
 
@@ -244,15 +246,15 @@ export function rhythmChart(days: RhythmDay[], subtitle: string): Chart | null {
     day.feedings.forEach(f => shapes.push({ t: 'dot', x: at(new Date(f), day.start), y: middle - 3.5, r: 4, fill: COLORS.clay }))
   })
   return {
-    title: 'Su ritmo', subtitle, height, shapes, axis: 'y', selected: days.length - 1,
+    title: t('Su ritmo'), subtitle, height, shapes, axis: 'y', selected: days.length - 1,
     legend: [
-      { label: 'Toma', color: COLORS.clay },
-      ...(days.some(d => d.diapers.length > 0) ? [{ label: 'Pañal', color: COLORS.blue }] : []),
-      ...(days.some(d => d.sleeps.length > 0) ? [{ label: 'Sueño', color: SLEEP_BAND }] : []),
+      { label: t('Toma'), color: COLORS.clay },
+      ...(days.some(d => d.diapers.length > 0) ? [{ label: t('Pañal'), color: COLORS.blue }] : []),
+      ...(days.some(d => d.sleeps.length > 0) ? [{ label: t('Sueño'), color: SLEEP_BAND }] : []),
     ],
     hits: days.map((d, i) => ({ from: header + row * i, to: header + row * (i + 1), label: formatDate(d.start), text: d.summary })),
     table: {
-      head: ['Día', 'Tomas', 'Pañales', 'Sueño'],
+      head: [t('Día'), t('Tomas'), t('Pañales'), t('Sueño')],
       rows: days.map(d => [formatDate(d.start), d.feedings.map(formatTime).join(', ') || '-', d.diapers.map(formatTime).join(', ') || '-',
         d.sleeps.map(s => `${formatTime(s.from)}-${formatTime(s.to)}`).join(', ') || '-']),
     },
