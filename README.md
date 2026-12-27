@@ -63,7 +63,7 @@ Bibis-abril/
 
 ## Puesta en marcha
 
-Los pasos de Supabase y de cada móvil están en `PUBLICAR_LOGIN_Y_AVISOS.md`. Después se ejecutan `migrations/copias_y_registro.sql` `migrations/banos.sql` y `migrations/alarma_android.sql`.
+Los pasos de Supabase y de cada móvil están en `PUBLICAR_LOGIN_Y_AVISOS.md`. Después se ejecutan `migrations/copias_y_registro.sql`, `migrations/banos.sql` y `migrations/alarma_android.sql`.
 
 ## App de Android
 
