@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+def keyFile = System.getenv('BIBIS_KEYSTORE')
+
+android {
+    namespace 'app.bibis.abril'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.bibis.abril'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        // La app enseña la web publicada: al publicar una versión nueva, esta se actualiza sola.
+        buildConfigField 'String', 'URL', "\"${findProperty('bibisUrl') ?: 'https://acg1996.github.io/Bibis-abril/'}\""
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        if (keyFile) bibis {
+            storeFile file(keyFile)
+            storePassword System.getenv('BIBIS_KEYSTORE_PASSWORD')
+            keyAlias 'bibis'
+            keyPassword System.getenv('BIBIS_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        // La versión de pruebas es otra app: no toca la de verdad.
+        debug { applicationIdSuffix '.pruebas' }
+        // Sin la clave de Bibis se firma con una de pruebas: sirve para probar, no para actualizar.
+        release { signingConfig keyFile ? signingConfigs.bibis : signingConfigs.debug }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

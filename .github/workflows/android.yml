@@ -1,0 +1,77 @@
+name: App de Android
+
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: Compilar
+        working-directory: android
+        env:
+          KEYSTORE: ${{ secrets.BIBIS_KEYSTORE }}
+          BIBIS_KEYSTORE_PASSWORD: ${{ secrets.BIBIS_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/bibis.jks"
+            export BIBIS_KEYSTORE="$RUNNER_TEMP/bibis.jks"
+          fi
+          ./gradlew --no-daemon lintDebug assembleRelease
+          ./gradlew --no-daemon assembleDebug -PbibisUrl=http://10.0.2.2:8099/
+          mkdir apk
+          cp app/build/outputs/apk/release/app-release.apk apk/Bibis.apk
+          cp app/build/outputs/apk/debug/app-debug.apk apk/pruebas.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner" verify --print-certs apk/Bibis.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: android/apk
+
+  prueba:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        android: [29, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+      - name: Arrancar una tableta simulada
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE="system-images;android-${{ matrix.android }};google_apis;x86_64"
+          yes | "$SDK/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$SDK/avdmanager" create avd -n tableta -k "$IMAGE" -d "Nexus 10"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd tableta -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulador.txt 2>&1 &
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          timeout 300 bash -c 'until [ "$('"$ANDROID_HOME"'/platform-tools/adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          sleep 15
+      - name: Probar
+        run: node android/pruebas/probar.mjs apk/pruebas.apk apk/Bibis.apk capturas
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-${{ matrix.android }}
+          path: capturas
