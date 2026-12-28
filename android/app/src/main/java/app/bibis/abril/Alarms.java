@@ -19,7 +19,7 @@ final class Alarms {
 
     static final String CHANNEL_ALARM = "alarma";
     static final String CHANNEL_NOTICE = "avisos";
-    private static final int NOTICE_ID = 2;
+    static final int NOTICE_ID = 2;
 
     /** Si la tableta estaba apagada, una alarma de hace más de esto ya no suena. */
     static final long LATE_MS = 10 * 60_000;

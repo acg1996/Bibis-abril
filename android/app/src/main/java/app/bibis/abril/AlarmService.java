@@ -64,6 +64,8 @@ public class AlarmService extends Service {
             return START_NOT_STICKY;
         }
         Alarms.createChannels(this);
+        // Android juntaría la alarma con un aviso viejo y escondería el botón de parar.
+        getSystemService(NotificationManager.class).cancel(Alarms.NOTICE_ID);
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notification(this, feeding), type(this));
         else startForeground(ID, notification(this, feeding));
         if (ringing != null) return START_REDELIVER_INTENT;
