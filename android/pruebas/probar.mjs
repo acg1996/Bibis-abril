@@ -84,7 +84,7 @@ const leave = async () => {
 const tap = async text => {
   for (let i = 0; i < 8; i++) {
     shell('uiautomator dump /sdcard/v.xml')
-    const box = shell('cat /sdcard/v.xml').match(new RegExp(`text="${text}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, 'i'))
+    const box = shell('cat /sdcard/v.xml').match(new RegExp(`(?:text|content-desc)="${text}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, 'i'))
     if (box) {
       const [a, b, c, d] = box.slice(1).map(Number)
       shell(`input tap ${(a + c) / 2} ${(b + d) / 2}`)
@@ -93,6 +93,17 @@ const tap = async text => {
     await wait(700)
   }
   return false
+}
+
+/** Con la app abierta la alarma se enseña en la web; en Android queda en la notificación. */
+const stopFromNotification = async (text, name) => {
+  shell('cmd statusbar expand-notifications')
+  await wait(1500)
+  shot(name)
+  // Según la versión, la notificación sale plegada y sin botones.
+  const done = await tap(text) || (await tap('(?:Expand|Expandir)') && await tap(text))
+  shell('cmd statusbar collapse')
+  return done
 }
 
 try {
@@ -166,7 +177,7 @@ try {
   await wait(800)
   shot('2b_catalan')
   check('3b dice el bebé en catalán', shell('dumpsys notification --noredact').includes('Ona: toca la presa!'))
-  check('3b se para', await tap("Aturar l(?:'|&apos;)alarma") && await until(() => !ringing(), 8000))
+  check('3b se para', await stopFromNotification("Aturar l(?:'|&apos;|&#39;)alarma", '2c_notificacion_catalan') && await until(() => !ringing(), 8000))
   next = { known: true }
   await run('BibisAndroid.sync()')
   await run(`BibisAndroid.setLanguage('es')`)
@@ -191,11 +202,8 @@ try {
   // 6. El botón de probar no pisa la alarma de verdad.
   await run('BibisAndroid.test()')
   check('6 la prueba suena', await until(sounding, 30000))
-  shell('cmd statusbar expand-notifications')
-  await wait(1500)
-  check('6 botón de parar en la notificación', await tap('Parar alarma'))
+  check('6 botón de parar en la notificación', await stopFromNotification('Parar alarma', '3b_notificacion'))
   check('6 la prueba se para', await until(() => !ringing(), 8000))
-  shell('cmd statusbar collapse')
   await wait(1000)
   const planned = () => shell('dumpsys alarm').split('\n').some(line => line.includes(APP) && /SONAR|RTC_WAKEUP/.test(line))
   check('6 la de verdad sigue puesta', planned())
@@ -213,11 +221,19 @@ try {
   const saved = shell("find /data/media/0 -name 'reporte*' -exec cat {} +")
   check('7 contenido', saved.includes('hola'), saved)
 
-  // 8. Tras reiniciar sigue puesta.
+  // 8. Tras reiniciar sigue puesta y, si tocaba mientras se encendía, suena entonces.
+  due = deviceNow() + 20000
+  next = { known: true, feeding: 'f8', due, ring: true }
+  await openApp()
+  await run(`BibisAndroid.schedule('f8', ${due}, true)`)
   adb('reboot')
   await wait(15000)
   check('8 reinicia', await until(() => shell('getprop sys.boot_completed').trim() === '1', 150000))
-  check('8 la alarma sigue puesta tras reiniciar', await until(planned, 90000))
+  check('8 suena al encenderse', await until(sounding, 90000))
+  shot('4c_reinicio')
+  next = { known: true, feeding: 'f9', due: deviceNow() + 900000, ring: true }
+  check('8 se calla con la toma siguiente', await until(() => !ringing(), 40000))
+  check('8 y deja puesta la próxima', await until(planned, 10000))
 
   // 9. Cerrar sesión lo borra todo.
   check('9 abre', await openApp())

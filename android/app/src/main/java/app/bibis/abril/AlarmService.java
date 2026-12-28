@@ -1,5 +1,7 @@
 package app.bibis.abril;
 
+import android.annotation.TargetApi;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -62,7 +64,7 @@ public class AlarmService extends Service {
             return START_NOT_STICKY;
         }
         Alarms.createChannels(this);
-        if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notification(this, feeding), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notification(this, feeding), type(this));
         else startForeground(ID, notification(this, feeding));
         if (ringing != null) return START_REDELIVER_INTENT;
         ringing = feeding;
@@ -76,6 +78,16 @@ public class AlarmService extends Service {
         handler.postDelayed(this::stopSelf, Alarms.LATE_MS);
         if (!feeding.equals(Alarms.TEST)) handler.postDelayed(this::check, 1000);
         return START_REDELIVER_INTENT;
+    }
+
+    /**
+     * Desde Android 15 un servicio de reproducción no puede empezar si la tableta se acaba de encender.
+     * El tipo de los despertadores sí, pero exige el permiso de alarmas exactas.
+     */
+    @TargetApi(29)
+    private static int type(Context context) {
+        return Build.VERSION.SDK_INT >= 34 && context.getSystemService(AlarmManager.class).canScheduleExactAlarms()
+                ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED : ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
     }
 
     /** Si se para en otro dispositivo o ya han apuntado la toma, aquí también se calla. */
