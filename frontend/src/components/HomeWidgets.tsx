@@ -17,6 +17,7 @@ import {
   addDays, dayKey, formatDate, formatDay, formatDuration, formatTime, formatWhen, isToday, minutesBetween, minutesWithin, startOfDay,
 } from '../utils/dateHelpers'
 import { AlarmPicker } from './AlarmPicker'
+import { FeedingEstimate } from './FeedingEstimate'
 import { Timeline } from './Timeline'
 
 const QUICK_LOOK: Record<QuickId, { icon: LucideIcon; tone: string }> = {
@@ -68,6 +69,7 @@ const NextFeeding = () => {
         {due ? `Tocaba hace ${formatDuration((now - next.time) / 60000)}` : `En ${formatDuration((next.time - now) / 60000)}`}
       </p>
       <p className="text-sm text-brand-muted mt-2">Última: {last.title} · {last.detail} · {formatWhen(next.last.created_at)}</p>
+      <FeedingEstimate last={next.last} now={now} />
       {nursing && (
         <button className="btn-primary w-full mt-4" onClick={() => void quickUpdate('feedings', next.feedingId, { ended_at: new Date().toISOString() }, 'Toma de pecho terminada')}>
           Terminar pecho ({formatDuration((now - new Date(next.last.created_at).getTime()) / 60000)})
